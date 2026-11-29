@@ -1,0 +1,2074 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bộ Sưu Tập 16 Giao Diện Đồng Hồ ESP32-035 CYD (480x320)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter, JetBrains Mono, Orbitron, Press Start 2P, Playfair Display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700;800&family=Orbitron:wght@500;700;900&family=Playfair+Display:ital,wght@0,600;1,500&family=Press+Start+2P&display=swap"
+        rel="stylesheet" />
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                        orbitron: ['Orbitron', 'sans-serif'],
+                        pixel: ['"Press Start 2P"', 'monospace'],
+                        serif: ['"Playfair Display"', 'serif'],
+                    },
+                },
+            },
+        };
+    </script>
+
+    <style>
+        /* Custom Animations & Utility Styling */
+        @keyframes scanline {
+            0% {
+                transform: translateY(-100%);
+            }
+
+            100% {
+                transform: translateY(320px);
+            }
+        }
+
+        @keyframes pulseGlow {
+
+            0%,
+            100% {
+                opacity: 1;
+                filter: drop-shadow(0 0 8px rgba(255, 119, 0, 0.85));
+            }
+
+            50% {
+                opacity: 0.88;
+                filter: drop-shadow(0 0 14px rgba(255, 140, 0, 1));
+            }
+        }
+
+        @keyframes spriteBounce {
+
+            0%,
+            100% {
+                transform: translateY(0px);
+            }
+
+            50% {
+                transform: translateY(-4px);
+            }
+        }
+
+        @keyframes cyberSweep {
+            0% {
+                left: -30%;
+            }
+
+            100% {
+                left: 100%;
+            }
+        }
+
+        .nixie-glow {
+            animation: pulseGlow 2.4s infinite ease-in-out;
+            text-shadow: 0 0 6px #ff6a00, 0 0 16px #ff4500, 0 0 28px rgba(255, 69, 0, 0.7);
+        }
+
+        .nixie-mesh {
+            background-image: radial-gradient(rgba(255, 120, 30, 0.16) 1px, transparent 1px);
+            background-size: 6px 6px;
+        }
+
+        .cyber-grid {
+            background-image:
+                linear-gradient(to right, rgba(6, 182, 212, 0.08) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(6, 182, 212, 0.08) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .pixel-bounce {
+            animation: spriteBounce 0.7s infinite steps(2);
+        }
+
+        /* Exact CYD Screen Scaling Container */
+        .cyd-screen-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 480 / 320;
+            overflow: hidden;
+            background: #000;
+            user-select: none;
+        }
+
+        /* Inner 480x320 Logical Canvas scaled dynamically via JS */
+        .cyd-logical-screen {
+            width: 480px;
+            height: 320px;
+            transform-origin: top left;
+            position: absolute;
+            top: 0;
+            left: 0;
+            overflow: hidden;
+        }
+
+        /* Hardware Bezel Aesthetic */
+        .cyd-bezel {
+            background: linear-gradient(145deg, #1e222b, #111318);
+            box-shadow:
+                0 14px 30px -10px rgba(0, 0, 0, 0.65),
+                inset 0 1px 1px rgba(255, 255, 255, 0.12),
+                inset 0 -2px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navigation & Header -->
+    <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <!-- Brand & Hardware Spec Badge -->
+                <div class="flex items-start sm:items-center gap-3.5">
+                    <div
+                        class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-500/20 shrink-0">
+                        <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.2"
+                            viewBox="0 0 24 24">
+                            <rect x="2" y="4" width="20" height="16" rx="3" />
+                            <circle cx="12" cy="12" r="4" />
+                            <path d="M12 10v2l1.5 1" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+                                ESP32-035 CYD Desk Clock UI
+                            </h1>
+                            <span
+                                class="px-2.5 py-0.5 text-xs font-mono font-semibold rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                                3.5" TFT • 480×320 (3:2)
+                            </span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                            Bộ sưu tập 16 giao diện đồng hồ để bàn thời gian thực tối ưu cho màn hình ESP32 Cheap Yellow
+                            Display (ST7796 / ILI9488)
+                        </p>
+                    </div>
+                </div>
+
+                <!-- View Mode Toggle & Live Clock Pill -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div
+                        class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-mono text-slate-300">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="header-live-clock">00:00:00</span>
+                    </div>
+
+                    <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-800">
+                        <button id="btn-view-grid" onclick="setViewMode('grid')"
+                            class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-amber-500 text-slate-950 shadow">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <rect x="3" y="3" width="7" height="7" rx="1" />
+                                <rect x="14" y="3" width="7" height="7" rx="1" />
+                                <rect x="3" y="14" width="7" height="7" rx="1" />
+                                <rect x="14" y="14" width="7" height="7" rx="1" />
+                            </svg>
+                            Lưới 16 mẫu
+                        </button>
+                        <button id="btn-view-single" onclick="setViewMode('single')"
+                            class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-300 hover:text-white">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <rect x="2" y="5" width="20" height="14" rx="2" />
+                                <path d="M8 21h8M12 19v2" />
+                            </svg>
+                            Xem thực tế 1:1 (480×320)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Tabs -->
+            <div class="flex items-center gap-2 overflow-x-auto pt-3 pb-1 no-scrollbar" id="category-filters">
+                <button data-cat="all" onclick="filterCategory('all')"
+                    class="filter-btn active px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-950 transition whitespace-nowrap">
+                    Tất cả (16)
+                </button>
+                <button data-cat="minimal" onclick="filterCategory('minimal')"
+                    class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 transition whitespace-nowrap">
+                    Tối giản & Cổ điển
+                </button>
+                <button data-cat="cyber" onclick="filterCategory('cyber')"
+                    class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 transition whitespace-nowrap">
+                    Cyberpunk / Sci-Fi
+                </button>
+                <button data-cat="retro" onclick="filterCategory('retro')"
+                    class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 transition whitespace-nowrap">
+                    Retro / Pixel / Nixie
+                </button>
+                <button data-cat="productivity" onclick="filterCategory('productivity')"
+                    class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 transition whitespace-nowrap">
+                    Năng suất / Pomodoro
+                </button>
+                <button data-cat="iot" onclick="filterCategory('iot')"
+                    class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 transition whitespace-nowrap">
+                    Thời tiết & IoT
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+        <!-- Single 1:1 Showcase Mode (Hidden by default unless toggled) -->
+        <section id="single-showcase-section" class="hidden mb-8">
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-6">
+                <div
+                    class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 pb-4 border-b border-slate-800">
+                    <div>
+                        <span class="text-xs font-mono uppercase tracking-wider text-amber-400">Chế độ xem trước kích
+                            thước chuẩn 480×320px</span>
+                        <h2 id="showcase-title" class="text-xl font-bold text-white mt-0.5">#01 — Minimalist Bold</h2>
+                        <p id="showcase-desc" class="text-sm text-slate-400 mt-0.5">Mô tả giao diện</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="navigateShowcase(-1)"
+                            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium transition flex items-center gap-1.5">
+                            ← Trước
+                        </button>
+                        <span id="showcase-counter"
+                            class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs text-slate-300">
+                            01 / 16
+                        </span>
+                        <button onclick="navigateShowcase(1)"
+                            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium transition flex items-center gap-1.5">
+                            Tiếp →
+                        </button>
+                        <button onclick="openDetailModal(currentShowcaseId)"
+                            class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold transition shadow-lg shadow-amber-500/20">
+                            Mã màu & Code LVGL
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Centered 1:1 Hardware Frame -->
+                <div class="flex flex-col items-center justify-center py-4 overflow-x-auto">
+                    <div class="cyd-bezel p-4 sm:p-5 rounded-[24px] border border-slate-700/70 inline-block">
+                        <div class="flex items-center justify-between px-2 pb-2 text-[10px] font-mono text-slate-400">
+                            <span class="flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                                ESP32-3248S035 (CYD 3.5")
+                            </span>
+                            <span>480 × 320 PX • CAPACITIVE/RESISTIVE TOUCH</span>
+                        </div>
+                        <!-- Exact 480x320 container -->
+                        <div id="showcase-screen-host"
+                            class="w-[480px] h-[320px] rounded-lg overflow-hidden bg-black relative shadow-inner border border-black">
+                            <!-- Watch face injected here -->
+                        </div>
+                        <div class="flex items-center justify-between px-2 pt-2 text-[10px] font-mono text-slate-500">
+                            <span>ST7796S SPI 40MHz</span>
+                            <span>Tương tác trực tiếp trên màn hình phía trên</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Grid View of 16 Watch Faces -->
+        <section id="grid-gallery-section">
+            <div id="faces-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                <!-- Cards generated dynamically by JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal for 1:1 Full Preview + Hex Palette + LVGL/TFT_eSPI Guide -->
+    <div id="detail-modal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
+        <div
+            class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl my-auto">
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between px-5 py-4 bg-slate-950 border-b border-slate-800">
+                <div class="flex items-center gap-3">
+                    <span id="modal-badge"
+                        class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-400 font-mono text-xs font-bold border border-amber-500/30">
+                        #01
+                    </span>
+                    <div>
+                        <h3 id="modal-title" class="text-base sm:text-lg font-bold text-white">Tên giao diện</h3>
+                        <p id="modal-subtitle" class="text-xs text-slate-400">Phân loại • Độ phân giải 480×320</p>
+                    </div>
+                </div>
+                <button onclick="closeDetailModal()"
+                    class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
+                    title="Đóng">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 sm:p-6 space-y-6 max-h-[82vh] overflow-y-auto">
+                <!-- 1:1 Exact 480x320 Preview Box -->
+                <div class="flex flex-col items-center">
+                    <div class="text-xs text-slate-400 mb-2 flex items-center gap-2">
+                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+                        Khung hiển thị tỷ lệ thực tế <strong>480 × 320 px</strong> (Có thể bấm tương tác trực tiếp)
+                    </div>
+                    <div class="w-full overflow-x-auto flex justify-center pb-2">
+                        <div class="cyd-bezel p-3.5 rounded-2xl border border-slate-700 inline-block shrink-0">
+                            <div id="modal-screen-host"
+                                class="w-[480px] h-[320px] rounded-md overflow-hidden bg-black relative border border-slate-900">
+                                <!-- Active 480x320 Watch Face -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabs: Palette & ESP32 Implementation -->
+                <div class="border-t border-slate-800 pt-5">
+                    <div class="flex gap-2 mb-4">
+                        <button id="tab-btn-palette" onclick="switchModalTab('palette')"
+                            class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 transition">
+                            Bảng mã màu Hex & RGB565
+                        </button>
+                        <button id="tab-btn-code" onclick="switchModalTab('code')"
+                            class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition">
+                            Gợi ý LVGL / TFT_eSPI (ESP32)
+                        </button>
+                    </div>
+
+                    <!-- Palette Tab Content -->
+                    <div id="modal-tab-palette" class="space-y-3">
+                        <p class="text-xs text-slate-400">
+                            Nhấp vào ô màu bất kỳ để sao chép mã Hex. Mã <strong>RGB565</strong> được tính sẵn để dùng
+                            trực tiếp trong thư viện <code class="text-amber-400">TFT_eSPI</code>.
+                        </p>
+                        <div id="modal-palette-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <!-- Swatches injected dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Code / Technical Tab Content -->
+                    <div id="modal-tab-code" class="hidden space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-slate-400">Cấu trúc gợi ý cho ESP32-3248S035 (480×320
+                                Landscape)</span>
+                            <button onclick="copyCodeSnippet()"
+                                class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-400 border border-slate-700 transition">
+                                Sao chép Snippet
+                            </button>
+                        </div>
+                        <pre id="modal-code-block"
+                            class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs font-mono text-emerald-300 overflow-x-auto leading-relaxed"></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast"
+        class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 border border-amber-500/40 text-white text-xs font-medium shadow-xl">
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="toast-msg">Đã sao chép!</span>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * DỮ LIỆU 16 MẪU GIAO DIỆN ĐỒNG HỒ CHO ESP32-035 CYD (480x320)
+         * ============================================================================
+         */
+        const WATCH_FACES = [
+            {
+                id: 1,
+                code: '#01',
+                name: 'Minimalist Bold',
+                viName: 'Tối giản hiện đại',
+                category: 'minimal',
+                categoryLabel: 'Tối giản',
+                desc: 'Nền đen tuyền tiết kiệm điện, số giờ phút cực lớn tương phản cao, thanh tiến trình giây mảnh và lịch gọn góc dưới.',
+                palette: [
+                    { name: 'Nền đen sâu', hex: '#050505' },
+                    { name: 'Chữ giờ chính', hex: '#FFFFFF' },
+                    { name: 'Chữ phút xám', hex: '#94A3B8' },
+                    { name: 'Thanh giây nhấn', hex: '#F59E0B' }
+                ],
+                lvglTip: `// ESP32 CYD (480x320) - Minimalist Bold (TFT_eSPI / LVGL)
+// Tối ưu FPS: Chỉ vẽ lại vùng phút khi đổi phút, vẽ thanh giây 12px dưới đáy
+lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x050505), 0);
+lv_obj_set_style_text_font(lbl_hour, &lv_font_montserrat_48, 0); // Scale 3x
+lv_bar_set_range(bar_sec, 0, 59);
+lv_bar_set_value(bar_sec, timeinfo.tm_sec, LV_ANIM_ON);`
+            },
+            {
+                id: 2,
+                code: '#02',
+                name: 'Flip Clock Retro',
+                viName: 'Đồng hồ lật cơ học',
+                category: 'retro',
+                categoryLabel: 'Retro / Cổ điển',
+                desc: 'Hiệu ứng thẻ lật cổ điển nền xám than, chữ trắng ngà sắc nét, đường rãnh chia đôi thẻ và nhãn AM/PM đặc trưng.',
+                palette: [
+                    { name: 'Nền vỏ tối', hex: '#141416' },
+                    { name: 'Mặt thẻ lật', hex: '#26272B' },
+                    { name: 'Số trắng ngà', hex: '#F3F1EC' },
+                    { name: 'Nhãn AM/PM', hex: '#F97316' }
+                ],
+                lvglTip: `// Flip Clock Retro - Sử dụng Sprite (TFT_eSprite) chống nhấp nháy
+TFT_eSprite card = TFT_eSprite(&tft);
+card.createSprite(195, 220);
+card.fillRoundRect(0, 0, 195, 220, 16, 0x2124); // #26272B
+// Vẽ đường rãnh ngang chia đôi thẻ tại y = 110
+card.drawFastHLine(0, 110, 195, 0x0000);`
+            },
+            {
+                id: 3,
+                code: '#03',
+                name: 'Cyberpunk Neon HUD',
+                viName: 'Tương lai viễn tưởng',
+                category: 'cyber',
+                categoryLabel: 'Cyberpunk / Sci-Fi',
+                desc: 'Nền xanh đen kỹ thuật số, khung góc vát HUD, màu Cyan/Magenta phát sáng cùng thông số CPU/RAM ESP32 và thanh quét giây.',
+                palette: [
+                    { name: 'Nền Cyber', hex: '#060B19' },
+                    { name: 'Neon Cyan', hex: '#00F5D4' },
+                    { name: 'Neon Magenta', hex: '#FF2A85' },
+                    { name: 'Vàng cảnh báo', hex: '#FCEE0A' }
+                ],
+                lvglTip: `// Cyberpunk Neon HUD - Đọc trực tiếp thông số ESP32 thực tế
+uint32_t freeHeap = ESP.getFreeHeap() / 1024;
+float cpuTemp = temperatureRead(); // Cảm biến nhiệt nội ESP32
+tft.drawLine(16, 16, 60, 16, 0x07BA); // Góc vát Cyan
+tft.setTextColor(0xF950, 0x0043);     // Magenta trên nền tối`
+            },
+            {
+                id: 4,
+                code: '#04',
+                name: 'Pomodoro Focus Timer',
+                viName: 'Tập trung làm việc',
+                category: 'productivity',
+                categoryLabel: 'Năng suất / Pomodoro',
+                desc: 'Chia 2 cột khoa học: bên trái hiển thị giờ hiện tại, bên phải là vòng tròn đếm ngược 25:00 có nút cảm ứng Start/Pause/Reset.',
+                palette: [
+                    { name: 'Nền tập trung', hex: '#111827' },
+                    { name: 'Đỏ cà chua', hex: '#EF4444' },
+                    { name: 'Xanh nghỉ ngơi', hex: '#10B981' },
+                    { name: 'Thẻ phụ trợ', hex: '#1F2937' }
+                ],
+                lvglTip: `// Pomodoro Touch UI - Dùng cảm ứng XPT2046 / GT911 trên CYD
+lv_obj_t *arc = lv_arc_create(lv_scr_act());
+lv_arc_set_rotation(arc, 270);
+lv_arc_set_bg_angles(arc, 0, 360);
+lv_obj_set_size(arc, 185, 185);
+// Gắn sự kiện LV_EVENT_CLICKED cho nút Start / Reset`
+            },
+            {
+                id: 5,
+                code: '#05',
+                name: 'Weather & Desk Station',
+                viName: 'Trạm thời tiết bàn làm việc',
+                category: 'iot',
+                categoryLabel: 'Thời tiết & IoT',
+                desc: 'Bên trái giờ lớn & lịch tiếng Việt, bên phải thẻ thời tiết trực quan lấy từ OpenWeatherMap API (28°C, độ ẩm 65%, AQI tốt).',
+                palette: [
+                    { name: 'Nền trời đêm', hex: '#0F172A' },
+                    { name: 'Thẻ kính mờ', hex: '#1E293B' },
+                    { name: 'Nắng ấm', hex: '#FBBF24' },
+                    { name: 'Xanh độ ẩm', hex: '#38BDF8' }
+                ],
+                lvglTip: `// Weather Station - Kết nối WiFi + HTTPClient (OpenWeatherMap JSON)
+// Cập nhật thời tiết mỗi 15 phút, cập nhật đồng hồ mỗi 1 giây
+tft.fillRoundRect(255, 20, 205, 280, 18, 0x1947); // Thẻ phải
+tft.fillCircle(315, 85, 22, 0xFDE0); // Biểu tượng mặt trời`
+            },
+            {
+                id: 6,
+                code: '#06',
+                name: 'Braun / Dieter Rams Classic',
+                viName: 'Cổ điển công nghiệp',
+                category: 'minimal',
+                categoryLabel: 'Tối giản / Analog',
+                desc: 'Đồng hồ kim mặt tròn lấy cảm hứng thiết kế công nghiệp Đức của Dieter Rams, kim giây vàng nổi bật trên nền xám nhạt.',
+                palette: [
+                    { name: 'Vỏ xám nhạt', hex: '#E5E7EB' },
+                    { name: 'Mặt số trắng', hex: '#F9FAFB' },
+                    { name: 'Kim giờ/phút', hex: '#111827' },
+                    { name: 'Kim giây vàng', hex: '#F59E0B' }
+                ],
+                lvglTip: `// Braun Analog Clock - Vẽ kim mượt bằng lượng giác sin/cos trong Sprite
+float secAngle = (sec * 6 - 90) * DEG_TO_RAD;
+int x2 = cx + cos(secAngle) * 115;
+int y2 = cy + sin(secAngle) * 115;
+dialSprite.drawWideLine(cx, cy, x2, y2, 3, 0xFBE0, 0xFFFF);`
+            },
+            {
+                id: 7,
+                code: '#07',
+                name: 'Nixie Tube Warm Glow',
+                viName: 'Đèn ống chân không',
+                category: 'retro',
+                categoryLabel: 'Retro / Nixie',
+                desc: 'Mô phỏng 6 bóng đèn Nixie IN-14 phát sáng màu cam hổ phách ấm áp với lưới tổ ong kim loại mờ và hiệu ứng hào quang.',
+                palette: [
+                    { name: 'Nền gỗ/tối', hex: '#0D0705' },
+                    { name: 'Ống thủy tinh', hex: '#1C110B' },
+                    { name: 'Sợi đốt cam', hex: '#FF6A00' },
+                    { name: 'Hào quang vàng', hex: '#FFB703' }
+                ],
+                lvglTip: `// Nixie Tube Glow - Dùng bảng màu Gradient cam & font mảnh cao
+// Vẽ lưới lục giác mờ bằng các chấm pixel màu nâu đỏ (0x38A0)
+tft.setTextColor(0xFD20, 0x1881); // Cam rực trên nền ống tối
+// Bật PWM điều chỉnh độ sáng đèn nền GPIO 21 theo giờ đêm`
+            },
+            {
+                id: 8,
+                code: '#08',
+                name: 'Matrix / Terminal Hacker',
+                viName: 'Dòng lệnh lập trình viên',
+                category: 'cyber',
+                categoryLabel: 'Cyberpunk / Hacker',
+                desc: 'Nền đen thuần chất console Linux, font monospace xanh lá, hiển thị giờ lớn kèm log hệ thống ESP32 (`uptime`, `wifi`, `temp`).',
+                palette: [
+                    { name: 'Console đen', hex: '#020604' },
+                    { name: 'Xanh Matrix', hex: '#22C55E' },
+                    { name: 'Xanh sáng', hex: '#4ADE80' },
+                    { name: 'Xanh mờ', hex: '#14532D' }
+                ],
+                lvglTip: `// Terminal Clock - Font Monospace chuẩn lập trình
+tft.setTextFont(4);
+tft.setTextColor(0x262B, 0x0000); // #22C55E trên nền đen
+tft.printf("root@esp32-cyd:~$ uptime %lus\\n", millis()/1000);
+tft.printf("[OK] WiFi RSSI: %d dBm\\n", WiFi.RSSI());`
+            },
+            {
+                id: 9,
+                code: '#09',
+                name: 'Swiss Railway Mondaine',
+                viName: 'Đồng hồ ga Thụy Sĩ',
+                category: 'minimal',
+                categoryLabel: 'Tối giản / Biểu tượng',
+                desc: 'Thiết kế kinh điển của đường sắt Thụy Sĩ (SBB): nền trắng tinh khôi, cọc số đen sắc sảo và kim giây đầu tròn đỏ trứ danh.',
+                palette: [
+                    { name: 'Mặt trắng sứ', hex: '#FFFFFF' },
+                    { name: 'Cọc số đen', hex: '#0F172A' },
+                    { name: 'Kim giây đỏ', hex: '#DC2626' },
+                    { name: 'Viền bạc nhạt', hex: '#CBD5E1' }
+                ],
+                lvglTip: `// Swiss Railway Clock - Kim giây đầu tròn đỏ đặc trưng
+// Mẹo: Quét 360 độ trong 58.5s và dừng 1.5s ở vị trí 12h như đồng hồ thật!
+dialSprite.drawWideLine(cx, cy, tipX, tipY, 3, 0xD924, 0xFFFF);
+dialSprite.fillCircle(tipX, tipY, 9, 0xD924); // Đầu tròn đỏ`
+            },
+            {
+                id: 10,
+                code: '#10',
+                name: 'Retro Gaming 8-Bit',
+                viName: 'Pixel Art hoài niệm',
+                category: 'retro',
+                categoryLabel: 'Retro / Pixel',
+                desc: 'Phong cách máy chơi game cầm tay 8-bit cổ điển: thanh máu HP biểu thị % thời gian trong ngày, điểm số là giờ phút và nhân vật pixel.',
+                palette: [
+                    { name: 'Bầu trời 8-bit', hex: '#1E1B4B' },
+                    { name: 'Cỏ Pixel', hex: '#16A34A' },
+                    { name: 'Vàng đồng xu', hex: '#FACC15' },
+                    { name: 'Tim đỏ HP', hex: '#F43F5E' }
+                ],
+                lvglTip: `// 8-Bit Pixel Art Clock - Dùng mảng bitmap RGB565 cho nhân vật
+// Không dùng làm mượt cạnh (Anti-aliasing) để giữ nét vuông pixel sắc sảo
+tft.pushImage(40, 210, 32, 32, mario_sprite_rgb565);
+tft.fillRect(120, 36, hpWidth, 16, 0xF9E7); // Thanh HP`
+            },
+            {
+                id: 11,
+                code: '#11',
+                name: 'Pastel Aesthetic / Lo-Fi',
+                viName: 'Nhẹ nhàng thư giãn',
+                category: 'minimal',
+                categoryLabel: 'Tối giản / Chill',
+                desc: 'Tông màu kem, hồng phấn và xanh bơ dịu mắt, bo góc mềm mại, hiển thị giờ nhẹ nhàng cùng câu trích dẫn truyền cảm hứng.',
+                palette: [
+                    { name: 'Nền kem ấm', hex: '#FDF8F5' },
+                    { name: 'Hồng phấn', hex: '#FBCFE8' },
+                    { name: 'Xanh bơ dịu', hex: '#DCFCE7' },
+                    { name: 'Chữ nâu than', hex: '#3F3D56' }
+                ],
+                lvglTip: `// Pastel Lo-Fi Aesthetic - Thân thiện mắt ban ngày trên bàn học/làm việc
+lv_obj_set_style_bg_color(scr, lv_color_hex(0xFDF8F5), 0);
+lv_obj_set_style_radius(card, 22, 0); // Bo góc lớn mềm mại
+lv_obj_set_style_bg_color(card, lv_color_hex(0xFBCFE8), 0);`
+            },
+            {
+                id: 12,
+                code: '#12',
+                name: 'Split Binary & Digital',
+                viName: 'Đồng hồ nhị phân + số',
+                category: 'cyber',
+                categoryLabel: 'Cyberpunk / Geek',
+                desc: 'Bên trái là ma trận đèn LED nhị phân BCD (6 cột H-H-M-M-S-S) phát sáng theo từng bit, bên phải là số thập phân dễ đọc.',
+                palette: [
+                    { name: 'Nền mạch đen', hex: '#090D16' },
+                    { name: 'LED Bit Bật', hex: '#38BDF8' },
+                    { name: 'LED Bit Tắt', hex: '#1E293B' },
+                    { name: 'Số thập phân', hex: '#F8FAFC' }
+                ],
+                lvglTip: `// BCD Binary Clock - Kiểm tra từng bit bằng phép dịch bit (>> bit) & 1
+for (int bit = 0; bit < 4; bit++) {
+  bool isOn = (digit >> bit) & 1;
+  uint16_t color = isOn ? 0x3DF9 : 0x1947;
+  tft.fillCircle(colX, baseY - bit * 42, 14, color);
+}`
+            },
+            {
+                id: 13,
+                code: '#13',
+                name: 'Aviation Cockpit / Altimeter',
+                viName: 'Buồng lái hàng không',
+                category: 'cyber',
+                categoryLabel: 'Sci-Fi / Hàng không',
+                desc: 'Mô phỏng đồng hồ buồng lái máy bay với chỉ báo chân trời nhân tạo (Artificial Horizon), la bàn giây và giờ chuẩn UTC + Local.',
+                palette: [
+                    { name: 'Bảng điều khiển', hex: '#11161D' },
+                    { name: 'Bầu trời xanh', hex: '#0284C7' },
+                    { name: 'Mặt đất nâu', hex: '#92400E' },
+                    { name: 'Kim chỉ thị cam', hex: '#FB923C' }
+                ],
+                lvglTip: `// Aviation Cockpit HUD - Hiển thị song song giờ Local (UTC+7) & Zulu (UTC)
+// Vẽ đường chân trời nhân tạo chia 2 nửa Xanh dương / Nâu đất
+tft.fillRect(30, 50, 190, 110, 0x0439);  // Sky
+tft.fillRect(30, 160, 190, 110, 0x9201); // Ground`
+            },
+            {
+                id: 14,
+                code: '#14',
+                name: 'Smart Home / IoT Dashboard',
+                viName: 'Điều khiển nhà thông minh',
+                category: 'iot',
+                categoryLabel: 'Thời tiết & IoT',
+                desc: 'Thanh đồng hồ gọn phía trên, bên dưới là 4 nút cảm ứng lớn (Đèn bàn, Quạt, Điều hòa, Loa) gửi lệnh MQTT bật/tắt trực tiếp.',
+                palette: [
+                    { name: 'Nền SmartHome', hex: '#0B1120' },
+                    { name: 'Thiết bị BẬT', hex: '#2563EB' },
+                    { name: 'Thiết bị TẮT', hex: '#1E293B' },
+                    { name: 'Nhấn trạng thái', hex: '#34D399' }
+                ],
+                lvglTip: `// Smart Home MQTT Controller trên ESP32 CYD
+// Chia lưới 2x2 nút bấm kích thước 215x95px cực dễ bấm bằng ngón tay
+void onButtonTouch(int deviceId) {
+  state[deviceId] = !state[deviceId];
+  mqttClient.publish("desk/device/toggle", state[deviceId] ? "ON" : "OFF");
+}`
+            },
+            {
+                id: 15,
+                code: '#15',
+                name: 'Calendar & Schedule Split',
+                viName: 'Lịch trình công việc',
+                category: 'productivity',
+                categoryLabel: 'Năng suất / Lịch',
+                desc: 'Bên trái là đồng hồ & lịch tháng thu nhỏ tự động đánh dấu ngày hôm nay, bên phải là danh sách 3 sự kiện/task quan trọng.',
+                palette: [
+                    { name: 'Nền tối hiện đại', hex: '#12131A' },
+                    { name: 'Thẻ lịch trái', hex: '#1C1E29' },
+                    { name: 'Ngày hôm nay', hex: '#6366F1' },
+                    { name: 'Thẻ công việc', hex: '#252836' }
+                ],
+                lvglTip: `// Calendar & Tasks Split (220px trái + 260px phải)
+// Đồng bộ Google Calendar qua Webhook / ICS Proxy trả về JSON 3 task gần nhất
+lv_obj_t *cal = lv_calendar_create(left_panel);
+lv_calendar_set_today_date(cal, year, month, day);`
+            },
+            {
+                id: 16,
+                code: '#16',
+                name: 'Sun & Moon Day Progress',
+                viName: 'Vòng cung mặt trời & trăng',
+                category: 'iot',
+                categoryLabel: 'Thời tiết & Thiên văn',
+                desc: 'Đường cong quỹ đạo mặt trời từ 06:00 đến 18:00 với vị trí mặt trời/mặt trăng di chuyển thực tế theo giờ hiện tại và đồng hồ trung tâm.',
+                palette: [
+                    { name: 'Bầu trời hoàng hôn', hex: '#0F172A' },
+                    { name: 'Quỹ đạo nắng', hex: '#F59E0B' },
+                    { name: 'Ánh trăng đêm', hex: '#818CF8' },
+                    { name: 'Đường chân trời', hex: '#334155' }
+                ],
+                lvglTip: `// Sun & Moon Arc Progress - Tính tiến độ ngày từ 06:00 -> 18:00
+float progress = constrain((hour * 60 + min - 360) / 720.0, 0.0, 1.0);
+// Tọa độ mặt trời trên cung Parabol hoặc nửa đường tròn bán kính R=180px
+int sunX = 240 - cos(progress * PI) * 180;
+int sunY = 230 - sin(progress * PI) * 145;`
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * TRẠNG THÁI TƯƠNG TÁC CHO CÁC MẪU CÓ ĐIỀU KHIỂN (POMODORO #04, IOT #14)
+         * ============================================================================
+         */
+        const appState = {
+            activeCategory: 'all',
+            viewMode: 'grid', // 'grid' | 'single'
+            currentShowcaseId: 1,
+            activeModalId: null,
+            // Pomodoro #04 state
+            pomo: {
+                totalSeconds: 25 * 60,
+                remainingSeconds: 25 * 60,
+                running: false,
+                mode: 'FOCUS' // 'FOCUS' | 'BREAK'
+            },
+            // Smart Home #14 state
+            iotDevices: [
+                { id: 0, name: 'Đèn bàn LED', sub: '85% • Ấm', on: true, icon: 'lamp' },
+                { id: 1, name: 'Quạt tản nhiệt', sub: 'Mức 2 • Êm', on: true, icon: 'fan' },
+                { id: 2, name: 'Điều hòa', sub: '25°C • Cool', on: false, icon: 'ac' },
+                { id: 3, name: 'Loa Lo-Fi', sub: 'Bluetooth', on: true, icon: 'speaker' }
+            ]
+        };
+
+        let currentShowcaseId = 1;
+
+        /**
+         * ============================================================================
+         * TIỆN ÍCH CHUYỂN ĐỔI MÀU HEX -> RGB565 (CHUẨN MÀN HÌNH TFT ESP32)
+         * ============================================================================
+         */
+        function hexToRgb565(hex) {
+            const clean = hex.replace('#', '');
+            const r = parseInt(clean.substring(0, 2), 16);
+            const g = parseInt(clean.substring(2, 4), 16);
+            const b = parseInt(clean.substring(4, 6), 16);
+            const rgb565 = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
+            return '0x' + rgb565.toString(16).toUpperCase().padStart(4, '0');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 2200);
+        }
+
+        function copyTextFallback(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Đã sao chép: ${text}`);
+            } catch (e) {
+                showToast('Không thể sao chép tự động');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        /**
+         * ============================================================================
+         * HÀM TẠO HTML NỘI DUNG CHUẨN 480x320 CHO TỪNG MẪU (1 -> 16)
+         * ============================================================================
+         */
+        function buildWatchFaceHTML(id) {
+            switch (id) {
+                // #01: Minimalist Bold
+                case 1:
+                    return `
+            <div class="w-[480px] h-[320px] bg-[#050505] text-white flex flex-col justify-between p-7 relative font-sans">
+              <div class="flex items-center justify-between text-xs tracking-[0.2em] text-slate-400 uppercase font-semibold">
+                <span data-bind="vi-day">THỨ BẢY</span>
+                <span class="flex items-center gap-1.5 text-amber-400">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> CYD-035
+                </span>
+              </div>
+
+              <div class="flex items-baseline justify-center gap-3 my-auto">
+                <span data-bind="hh" class="text-[128px] font-black leading-none tracking-tighter text-white">22</span>
+                <span data-bind="blink-colon" class="text-[100px] font-light leading-none text-amber-400 -translate-y-3">:</span>
+                <span data-bind="mm" class="text-[128px] font-light leading-none tracking-tighter text-slate-300">24</span>
+              </div>
+
+              <div class="space-y-2.5">
+                <div class="flex justify-between items-end text-xs font-mono text-slate-400">
+                  <span data-bind="vi-date">28 THÁNG 11, 2026</span>
+                  <span class="text-white font-bold"><span data-bind="ss">00</span>s</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
+                  <div data-bind="sec-bar" class="h-full bg-amber-400 rounded-full transition-all duration-300" style="width: 50%"></div>
+                </div>
+              </div>
+            </div>
+          `;
+
+                // #02: Flip Clock Retro
+                case 2:
+                    return `
+            <div class="w-[480px] h-[320px] bg-[#141416] flex flex-col items-center justify-center p-5 relative font-sans">
+              <div class="w-full flex justify-end items-center px-3 mb-3 text-[11px] font-mono text-stone-400">
+                <span data-bind="vi-short-date">T7, 28/11</span>
+              </div>
+              <div class="flex items-center gap-4">
+                <!-- Hour Flip Card -->
+                <div class="w-[205px] h-[225px] bg-[#26272B] rounded-2xl relative flex items-center justify-center shadow-2xl border border-white/10">
+                  <span data-bind="hh" class="text-[132px] font-extrabold text-[#F3F1EC] leading-none tracking-tight">10</span>
+                  <!-- Split Hinge Line -->
+                  <div class="absolute inset-x-0 top-1/2 h-[3px] bg-[#0D0D0F] -translate-y-1/2"></div>
+                  <div class="absolute left-0 top-1/2 w-2 h-4 bg-[#141416] -translate-y-1/2 rounded-r"></div>
+                  <div class="absolute right-0 top-1/2 w-2 h-4 bg-[#141416] -translate-y-1/2 rounded-l"></div>
+                </div>
+
+                <!-- Minute Flip Card -->
+                <div class="w-[205px] h-[225px] bg-[#26272B] rounded-2xl relative flex items-center justify-center shadow-2xl border border-white/10">
+                  <span data-bind="mm" class="text-[132px] font-extrabold text-[#F3F1EC] leading-none tracking-tight">24</span>
+                  <!-- Split Hinge Line -->
+                  <div class="absolute inset-x-0 top-1/2 h-[3px] bg-[#0D0D0F] -translate-y-1/2"></div>
+                  <div class="absolute left-0 top-1/2 w-2 h-4 bg-[#141416] -translate-y-1/2 rounded-r"></div>
+                  <div class="absolute right-0 top-1/2 w-2 h-4 bg-[#141416] -translate-y-1/2 rounded-l"></div>
+                  <!-- Seconds corner -->
+                  <span data-bind="ss" class="absolute bottom-3 right-4 text-xs font-mono font-bold text-stone-400">00</span>
+                </div>
+              </div>
+            </div>
+          `;
+
+                // #03: Cyberpunk Neon HUD
+                case 3:
+                    return `
+            <div class="w-[480px] h-[320px] bg-[#060B19] cyber-grid text-cyan-300 p-4 relative font-orbitron flex flex-col justify-between overflow-hidden">
+              <!-- Corner HUD Brackets -->
+              <div class="absolute top-2.5 left-2.5 w-6 h-6 border-t-2 border-l-2 border-cyan-400"></div>
+              <div class="absolute top-2.5 right-2.5 w-6 h-6 border-t-2 border-r-2 border-pink-500"></div>
+              <div class="absolute bottom-2.5 left-2.5 w-6 h-6 border-b-2 border-l-2 border-pink-500"></div>
+              <div class="absolute bottom-2.5 right-2.5 w-6 h-6 border-b-2 border-r-2 border-cyan-400"></div>
+
+              <!-- Top Telemetry Bar -->
+              <div class="flex items-center justify-between px-3 pt-1 text-[10px] font-mono">
+                <span class="text-pink-500 font-bold tracking-widest">SYS.CYD // NETRUNNER_OS</span>
+                <span class="px-2 py-0.5 bg-cyan-500/10 border border-cyan-400/40 text-cyan-300">ESP32-S3 @ 240MHz</span>
+              </div>
+
+              <!-- Main Digital HUD -->
+              <div class="my-auto px-3">
+                <div class="flex items-baseline justify-between bg-slate-950/80 border border-cyan-500/30 rounded-xl px-5 py-4 shadow-[0_0_25px_rgba(6,182,212,0.18)]">
+                  <div class="flex items-baseline gap-2">
+                    <span data-bind="hh" class="text-[82px] font-black text-white drop-shadow-[0_0_10px_rgba(0,245,212,0.8)] leading-none">22</span>
+                    <span class="text-[64px] font-bold text-pink-500 animate-pulse leading-none">:</span>
+                    <span data-bind="mm" class="text-[82px] font-black text-cyan-300 drop-shadow-[0_0_10px_rgba(0,245,212,0.8)] leading-none">24</span>
+                  </div>
+                  <div class="text-right font-mono">
+                    <div class="text-[10px] text-pink-400">SEC_SYNC</div>
+                    <div data-bind="ss" class="text-4xl font-extrabold text-yellow-300">00</div>
+                  </div>
+                </div>
+
+                <!-- Scanner Sweep Bar -->
+                <div class="mt-3">
+                  <div class="flex justify-between text-[9px] font-mono text-cyan-400 mb-1">
+                    <span>CHRONO_SCAN_BAR</span>
+                    <span data-bind="vi-short-date">28/11/2026</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-900 border border-cyan-500/40 p-0.5 flex gap-0.5">
+                    <div data-bind="sec-bar" class="h-full bg-gradient-to-r from-cyan-400 via-pink-500 to-yellow-300 transition-all duration-300" style="width: 65%"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bottom Hardware Stats -->
+              <div class="grid grid-cols-3 gap-2 px-3 pb-1 font-mono text-[10px]">
+                <div class="bg-cyan-950/40 border border-cyan-500/30 px-2.5 py-1.5 rounded">
+                  <div class="text-slate-400 text-[9px]">CPU LOAD</div>
+                  <div data-bind="cyber-cpu" class="text-cyan-300 font-bold">24% • 41°C</div>
+                </div>
+                <div class="bg-pink-950/30 border border-pink-500/30 px-2.5 py-1.5 rounded">
+                  <div class="text-slate-400 text-[9px]">FREE HEAP</div>
+                  <div data-bind="cyber-ram" class="text-pink-400 font-bold">218 KB</div>
+                </div>
+                <div class="bg-yellow-950/20 border border-yellow-400/30 px-2.5 py-1.5 rounded">
+                  <div class="text-slate-400 text-[9px]">WIFI LINK</div>
+                  <div class="text-yellow-300 font-bold">-44 dBm</div>
+                </div>
+              </div>
+            </div>
+          `;
+
+                // #04: Pomodoro Focus Timer
+                case 4:
+                    return `
+            <div class="w-[480px] h-[320px] bg-[#111827] text-white p-4 grid grid-cols-12 gap-3 font-sans">
+              <!-- Left Column: Current Time & Status -->
+              <div class="col-span-5 bg-[#1F2937] rounded-2xl p-4 flex flex-col justify-between border border-slate-700/60">
+                <div>
+                  <span class="px-2 py-0.5 rounded-md bg-red-500/20 text-red-400 text-[10px] font-bold uppercase tracking-wider">
+                    Pomodoro Desk
+                  </span>
+                  <div class="mt-4">
+                    <div class="text-[11px] text-slate-400">Giờ hiện tại</div>
+                    <div class="text-4xl font-black tracking-tight text-white mt-0.5 font-mono">
+                      <span data-bind="hh">22</span>:<span data-bind="mm">24</span>
+                    </div>
+                    <div data-bind="vi-short-date" class="text-xs text-slate-400 mt-1">Thứ Bảy, 28/11</div>
+                  </div>
+                </div>
+
+                <div class="space-y-2 pt-3 border-t border-slate-700/70">
+                  <div class="flex justify-between text-xs">
+                    <span class="text-slate-400">Phiên hôm nay</span>
+                    <span class="font-bold text-amber-400">4 / 6 phiên</span>
+                  </div>
+                  <div class="flex gap-1.5">
+                    <span class="h-2 flex-1 rounded-full bg-red-500"></span>
+                    <span class="h-2 flex-1 rounded-full bg-red-500"></span>
+                    <span class="h-2 flex-1 rounded-full bg-red-500"></span>
+                    <span class="h-2 flex-1 rounded-full bg-red-500"></span>
+                    <span class="h-2 flex-1 rounded-full bg-slate-700"></span>
+                    <span class="h-2 flex-1 rounded-full bg-slate-700"></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right Column: Interactive Circular Countdown -->
+              <div class="col-span-7 bg-[#1F2937] rounded-2xl p-4 flex flex-col items-center justify-between border border-slate-700/60 relative">
+                <div class="w-full flex justify-between items-center">
+                  <span data-bind="pomo-mode-label" class="text-xs font-bold text-red-400">● TẬP TRUNG (25P)</span>
+                  <button onclick="togglePomoMode(event)" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600">
+                    Đổi 25p/5p
+                  </button>
+                </div>
+
+                <!-- SVG Progress Ring -->
+                <div class="relative w-[166px] h-[166px] flex items-center justify-center my-1">
+                  <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="52" fill="none" stroke="#374151" stroke-width="8" />
+                    <circle data-bind="pomo-ring" cx="60" cy="60" r="52" fill="none" stroke="#EF4444" stroke-width="8" stroke-linecap="round"
+                      stroke-dasharray="326.72" stroke-dashoffset="0" />
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span data-bind="pomo-time" class="text-4xl font-black font-mono tracking-tight text-white">25:00</span>
+                    <span data-bind="pomo-state-sub" class="text-[10px] text-slate-400 uppercase tracking-widest mt-0.5">Sẵn sàng</span>
+                  </div>
+                </div>
+
+                <!-- Touch Buttons -->
+                <div class="w-full grid grid-cols-2 gap-2">
+                  <button onclick="togglePomodoro(event)" data-bind="pomo-btn-toggle" class="py-2 rounded-xl bg-red-500 hover:bg-red-400 text-white font-bold text-xs shadow transition cursor-pointer">
+                    ▶ Bắt đầu
+                  </button>
+                  <button onclick="resetPomodoro(event)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-600 transition cursor-pointer">
+                    ↺ Đặt lại
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+
+                // #05: Weather & Desk Station
+                case 5:
+                    return `
+            <div class="w-[480px] h-[320px] bg-gradient-to-br from-[#0F172A] via-[#131C33] to-[#0B1120] text-white p-4 grid grid-cols-12 gap-3.5 font-sans">
+              <!-- Left: Time & Date -->
+              <div class="col-span-6 flex flex-col justify-between py-2 pl-2">
+                <div>
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[11px] font-medium">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+                    TP. Hồ Chí Minh
+                  </div>
+                  <div class="mt-4">
+                    <div data-bind="hh" class="text-[76px] font-black leading-none tracking-tight text-white">22</div>
+                    <div data-bind="mm" class="text-[76px] font-light leading-none tracking-tight text-sky-300">24</div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="text-xs font-mono text-amber-400 font-bold">GIÂY: <span data-bind="ss">00</span></div>
+                  <div data-bind="vi-date" class="text-sm font-semibold text-slate-300 mt-0.5">Thứ Bảy, 28/11</div>
+                </div>
+              </div>
+
+              <!-- Right: Weather Card -->
+              <div class="col-span-6 bg-slate-800/75 border border-slate-700/80 rounded-2xl p-4 flex flex-col justify-between">
+                <div class="flex items-start justify-between">
+                  <div>
+                    <div class="text-4xl font-extrabold text-white">28°<span class="text-xl text-slate-400">C</span></div>
+                    <div class="text-xs text-amber-300 font-medium mt-0.5">Nắng nhẹ, ít mây</div>
+                  </div>
+                  <!-- Sun & Cloud SVG -->
+                  <svg class="w-14 h-14 shrink-0" viewBox="0 0 64 64">
+                    <circle cx="26" cy="24" r="11" fill="#FBBF24" />
+                    <path d="M26 7v4M26 37v4M9 24h4M39 24h4M14 12l3 3M35 33l3 3M38 12l-3 3M17 33l-3 3" stroke="#FBBF24" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M24 46h22a9 9 0 0 0 1-17.9A12 12 0 0 0 23.5 26 9.5 9.5 0 0 0 24 46z" fill="#E2E8F0"/>
+                  </svg>
+                </div>
+
+                <div class="space-y-2.5 bg-slate-900/70 rounded-xl p-3 border border-slate-700/50">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-slate-400">Độ ẩm</span>
+                    <span class="font-bold text-sky-300">65%</span>
+                  </div>
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-slate-400">Chất lượng KK</span>
+                    <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">AQI 34 • Tốt</span>
+                  </div>
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-slate-400">Cảm giác như</span>
+                    <span class="font-semibold text-slate-200">30°C</span>
+                  </div>
+                </div>
+
+                <div class="flex justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-700/60">
+                  <span>Tối nay: 25°C</span>
+                  <span>Ngày mai: 31°C</span>
+                </div>
+              </div>
+            </div>
+          `;
+
+                // #06: Braun / Dieter Rams Classic
+                case 6:
+                    return `
+            <div class="w-[480px] h-[320px] bg-[#E5E7EB] text-slate-900 p-4 flex items-center justify-between px-8 font-sans relative">
+              <!-- Left Analog Dial -->
+              <div class="w-[264px] h-[264px] rounded-full bg-[#F9FAFB] shadow-[inset_0_2px_8px_rgba(0,0,0,0.12),0_6px_16px_rgba(0,0,0,0.08)] border-4 border-slate-300 flex items-center justify-center relative">
+                <svg class="w-full h-full" viewBox="0 0 240 240">
+                  <!-- Hour & Minute Ticks -->
+                  ${Array.from({ length: 60 }).map((_, i) => {
+                        const isHour = i % 5 === 0;
+                        const angle = i * 6;
+                        return `<line x1="120" y1="${isHour ? 12 : 14}" x2="120" y2="${isHour ? 26 : 20}" stroke="${isHour ? '#111827' : '#9CA3AF'}" stroke-width="${isHour ? 2.5 : 1.2}" transform="rotate(${angle} 120 120)" />`;
+                    }).join('')}
+                  <!-- Numbers 12, 3, 6, 9 -->
+                  <text x="120" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">12</text>
+                  <text x="202" y="124" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">3</text>
+                  <text x="120" y="206" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">6</text>
+                  <text x="38" y="124" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">9</text>
+                  <text x="120" y="82" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1.5" fill="#4B5563">BRAUN</text>
+
+                  <!-- Hour Hand -->
+                  <line data-bind="analog-hour" x1="120" y1="120" x2="120" y2="68" stroke="#111827" stroke-width="5.5" stroke-linecap="round" />
+                  <!-- Minute Hand -->
+                  <line data-bind="analog-min" x1="120" y1="120" x2="120" y2="44" stroke="#111827" stroke-width="3.5" stroke-linecap="round" />
+                  <!-- Iconic Yellow Second Hand -->
+                  <line data-bind="analog-sec" x1="120" y1="138" x2="120" y2="32" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" />
+                  <circle cx="120" cy="120" r="5" fill="#F59E0B" />
+                  <circle cx="120" cy="120" r="2" fill="#111827" />
+                </svg>
+              </div>
+
+              <!-- Right Industrial Info Column -->
+              <div class="flex flex-col justify-between h-[230px] text-right">
+                <div>
+                  <div class="text-[10px] font-bold tracking-widest uppercase text-slate-500">ABW 30 • DESK</div>
+                  <div class="text-3xl font-extrabold text-slate-900 mt-1 font-mono">
+                    <span data-bind="hh">22</span>:<span data-bind="mm">24</span>
+                  </div>
+                </div>
+
+                <div class="bg-white/90 border border-slate-300 rounded-xl p-3 shadow-sm">
+                  <div class="text-[10px] uppercase text-slate-400 font-bold">Lịch ngày</div>
+                  <div data-bind="day-num" class="text-3xl font-black text-slate-900 leading-tight">28</div>
+                  <div data-bind="vi-day" class="text-xs font-semibold text-amber-600">Thứ Bảy</div>
+                </div>
+
+                <div class="flex items-center justify-end gap-1.5 text-[11px] font-semibold text-slate-600">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                  <span>QUARTZ SYNC</span>
+                </div>
+              </div>
+            </div>
+          `;
+
+                // #07: Nixie Tube Warm Glow
+                case 7:
+                    return `
+            <div class="w-[480px] h-[320px] bg-[#0D0705] p-4 flex flex-col justify-between relative overflow-hidden font-serif">
+              <!-- Ambient Warm Glow -->
+              <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,106,0,0.22)_0%,transparent_72%)] pointer-events-none"></div>
+
+              <div class="flex justify-between items-center px-2 text-[11px] font-mono text-amber-500/70 z-10">
+                <span>IN-14 NIXIE EMULATOR • 170V DC</span>
+                <span data-bind="vi-short-date">28.11.2026</span>
+              </div>
+
+              <!-- 6 Nixie Tubes Row -->
+              <div class="grid grid-cols-6 gap-2.5 my-auto z-10 px-1">
+                ${['h1', 'h2', 'm1', 'm2', 's1', 's2'].map((slot, idx) => `
+                  <div class="h-[195px] rounded-t-full rounded-b-xl bg-[#1C110B]/90 border border-amber-500/30 nixie-mesh flex flex-col items-center justify-between py-3 relative shadow-[inset_0_0_20px_rgba(0,0,0,0.9),0_0_15px_rgba(255,102,0,0.18)]">
+                    <div class="w-3 h-1.5 rounded-full bg-amber-300/30"></div>
+                    <!-- Ghost unlit digits -->
+                    <span class="absolute text-[74px] text-amber-900/20 select-none pointer-events-none">8</span>
+                    <!-- Active glowing filament digit -->
+                    <span data-bind="nixie-${slot}" class="text-[76px] leading-none text-[#FF7B00] nixie-glow font-normal z-10">0</span>
+                    <!-- Tube Base -->
+                    <div class="w-full h-3 bg-gradient-to-t from-stone-900 to-amber-950/50 border-t border-amber-500/20"></div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <!-- Base Wooden/Brass Plinth -->
+              <div class="h-6 rounded-lg bg-gradient-to-r from-[#261409] via-[#3B1F0E] to-[#261409] border border-amber-600/30 flex items-center justify-around px-6 z-10">
+                <span class="w-2 h-2 rounded-full bg-orange-500 shadow-[0_0_8px_#f97316]"></span>
+                <span class="text-[10px] font-mono tracking-[0.25em] text-amber-400/80">ESP32 VACUUM DISPLAY</span>
+                <span class="w-2 h-2 rounded-full bg-orange-500 shadow-[0_0_8px_#f97316]"></span>
+              </div>
+            </div>
+          `;
+
+                // #08: Matrix / Terminal Hacker
+                case 8:
+                    return `
+            <div class="w-[480px] h-[320px] bg-[#020604] text-emerald-400 p-4 font-mono flex flex-col justify-between relative border border-emerald-900/60">
+              <!-- Terminal Header -->
+              <div class="flex items-center justify-between border-b border-emerald-900/80 pb-2 text-[11px]">
+                <span class="text-emerald-300 font-bold">root@esp32-cyd:~# ./clock_daemon --live</span>
+                <span class="text-emerald-600">[PID 1024]</span>
+              </div>
+
+              <!-- Big Monospace Time -->
+              <div class="my-auto py-2">
+                <div class="text-[11px] text-emerald-600 mb-1">&gt; LOCAL_SYSTEM_TIME (UTC+7):</div>
+                <div class="text-[68px] font-extrabold leading-none tracking-tight text-emerald-400 drop-shadow-[0_0_8px_rgba(34,197,94,0.45)]">
+                  <span data-bind="hh">22</span>:<span data-bind="mm">24</span>:<span data-bind="ss" class="text-emerald-300">00</span>
+                </div>
+                <div class="text-xs text-emerald-500 mt-2">
+                  DATE: <span data-bind="iso-date" class="text-emerald-300">2026-11-28</span> [SATURDAY]
+                </div>
+              </div>
+
+              <!-- Live System Logs -->
+              <div class="bg-emerald-950/25 border border-emerald-900/70 rounded-lg p-2.5 text-[11px] space-y-1 text-emerald-400/90">
+                <div class="flex justify-between">
+                  <span>[OK] wifi_rssi: <strong class="text-emerald-300">-42 dBm</strong> (SSID: DeskLab_5G)</span>
+                  <span>NTP: SYNCED</span>
+                </div>
+                <div class="flex justify-between">
+                  <span>[INFO] cpu_temp: <strong class="text-emerald-300">38.5°C</strong> | heap: 241KB</span>
+                  <span>TFT: 60FPS</span>
+                </div>
+                <div class="text-emerald-300">
+                  root@esp32-cyd:~# <span class="inline-block w-2 h-3.5 bg-emerald-400 animate-pulse align-middle"></span>
+                </div>
+              </div>
+            </div>
+          `;
+
+                // #09: Swiss Railway Mondaine
+                case 9:
+                    return `
+            <div class="w-[480px] h-[320px] bg-white text-slate-900 p-4 flex items-center justify-between px-7 font-sans">
+              <!-- Swiss Clock Face -->
+              <div class="w-[272px] h-[272px] rounded-full bg-white border-[6px] border-slate-300 shadow-lg flex items-center justify-center relative">
+                <svg class="w-full h-full" viewBox="0 0 240 240">
+                  ${Array.from({ length: 60 }).map((_, i) => {
+                        const isHour = i % 5 === 0;
+                        const angle = i * 6;
+                        return `<line x1="120" y1="10" x2="120" y2="${isHour ? 32 : 19}" stroke="#0F172A" stroke-width="${isHour ? 5.5 : 2}" transform="rotate(${angle} 120 120)" />`;
+                    }).join('')}
+                  <text x="120" y="64" text-anchor="middle" font-size="11" font-weight="900" letter-spacing="1" fill="#0F172A">SBB CFF FFS</text>
+
+                  <!-- Hour Hand -->
+                  <line data-bind="analog-hour" x1="120" y1="136" x2="120" y2="62" stroke="#0F172A" stroke-width="7.5" />
+                  <!-- Minute Hand -->
+                  <line data-bind="analog-min" x1="120" y1="142" x2="120" y2="32" stroke="#0F172A" stroke-width="5" />
+                  <!-- Iconic Red Paddle Second Hand -->
+                  <g data-bind="analog-sec-group">
+                    <line x1="120" y1="148" x2="120" y2="42" stroke="#DC2626" stroke-width="2.5" />
+                    <circle cx="120" cy="42" r="8.5" fill="#DC2626" />
+                  </g>
+                  <circle cx="120" cy="120" r="4" fill="#DC2626" />
+                </svg>
+              </div>
+
+              <!-- Right Railway Departure Board Info -->
+              <div class="flex flex-col justify-between h-[245px] w-[145px]">
+                <div class="bg-slate-900 text-white p-3 rounded-xl">
+                  <div class="flex items-center justify-between text-[10px] font-bold text-red-400">
+                    <span>GLEIS 01</span>
+                    <span>EXPRESS</span>
+                  </div>
+                  <div class="text-2xl font-black font-mono mt-1">
+                    <span data-bind="hh">22</span>:<span data-bind="mm">24</span>
+                  </div>
+                  <div class="text-[11px] text-slate-300 mt-0.5">Zürich HB</div>
+                </div>
+
+                <div class="border-l-4 border-red-600 pl-3 py-1">
+                  <div class="text-[10px] font-bold uppercase text-slate-400">Hôm nay</div>
+                  <div data-bind="vi-day" class="text-sm font-extrabold text-slate-900">Thứ Bảy</div>
+                  <div data-bind="vi-short-date" class="text-xs font-semibold text-slate-600">28/11/2026</div>
+                </div>
+
+                <div class="text-[10px] font-mono text-slate-400 text-right">
+                  MONDAINE • 480×320
+                </div>
+              </div>
+            </div>
+          `;
+
+                // #10: Retro Gaming 8-Bit
+                case 10:
+                    return `
+            <div class="w-[480px] h-[320px] bg-[#1E1B4B] text-white p-4 flex flex-col justify-between relative overflow-hidden font-pixel">
+              <!-- Top Arcade HUD -->
+              <div class="flex justify-between items-start text-[10px] leading-relaxed">
+                <div>
+                  <div class="text-yellow-300">PLAYER 1</div>
+                  <div class="text-white mt-0.5">SCORE <span data-bind="hh">22</span><span data-bind="mm">24</span>00</div>
+                </div>
+                <div class="text-center">
+                  <div class="text-pink-400">DAY HP</div>
+                  <div class="w-28 h-3.5 bg-slate-900 border-2 border-white mt-1 p-0.5">
+                    <div data-bind="day-hp-bar" class="h-full bg-rose-500" style="width: 75%"></div>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="text-cyan-300">STAGE</div>
+                  <div data-bind="vi-short-date" class="mt-0.5">28-11</div>
+                </div>
+              </div>
+
+              <!-- Center Big Pixel Time -->
+              <div class="my-auto text-center z-10">
+                <div class="inline-block bg-slate-950/85 border-4 border-yellow-400 px-6 py-4 shadow-[6px_6px_0px_#000]">
+                  <div class="text-[44px] text-yellow-300 tracking-wider leading-none">
+                    <span data-bind="hh">22</span>:<span data-bind="mm">24</span>
+                  </div>
+                  <div class="text-[11px] text-emerald-400 mt-3">
+                    SEC +<span data-bind="ss">00</span> COIN
+                  </div>
+                </div>
+              </div>
+
+              <!-- Pixel Ground & Animated 8-bit Character SVG -->
+              <div class="relative h-14 -mx-4 -mb-4">
+                <!-- Cute 8-bit Robot/Hero SVG -->
+                <div class="absolute bottom-7 left-10 pixel-bounce">
+                  <svg width="32" height="32" viewBox="0 0 8 8" shape-rendering="crispEdges">
+                    <rect x="2" y="0" width="4" height="1" fill="#EF4444"/>
+                    <rect x="1" y="1" width="6" height="1" fill="#EF4444"/>
+                    <rect x="2" y="2" width="4" height="2" fill="#FDE68A"/>
+                    <rect x="5" y="2" width="1" height="1" fill="#000"/>
+                    <rect x="1" y="4" width="6" height="2" fill="#3B82F6"/>
+                    <rect x="2" y="6" width="1" height="2" fill="#92400E"/>
+                    <rect x="5" y="6" width="1" height="2" fill="#92400E"/>
+                  </svg>
+                </div>
+                <!-- Question Block -->
+                <div class="absolute bottom-14 right-14 w-7 h-7 bg-amber-400 border-2 border-black flex items-center justify-center text-black text-xs shadow-[3px_3px_0px_#000]">
+                  ?
+                </div>
+                <!-- Brick Floor -->
+                <div class="w-full h-7 bg-[#16A34A] border-t-4 border-[#4ADE80] flex items-center justify-center text-[9px] text-emerald-950">
+                  PRESS TOUCH TO START WORK
+                </div>
+              </div>
+            </div>
+          `;
+
+                // #11: Pastel Aesthetic / Lo-Fi
+                case 11:
+                    return `
+            <div class="w-[480px] h-[320px] bg-[#FDF8F5] text-[#3F3D56] p-5 flex flex-col justify-between font-sans relative">
+              <!-- Top Pastel Pills -->
+              <div class="flex items-center justify-between">
+                <span class="px-3.5 py-1 rounded-full bg-[#DCFCE7] text-emerald-800 text-xs font-bold">
+                  🌿 Lo-Fi Desk Mode
+                </span>
+                <span data-bind="vi-date" class="px-3.5 py-1 rounded-full bg-[#FBCFE8]/70 text-pink-900 text-xs font-semibold">
+                  Thứ Bảy, 28/11
+                </span>
+              </div>
+
+              <!-- Main Soft Card -->
+              <div class="bg-white rounded-[26px] p-5 shadow-[0_8px_24px_rgba(63,61,86,0.06)] border border-pink-100 flex items-center justify-between my-auto">
+                <div>
+                  <div class="text-xs font-semibold text-pink-400 uppercase tracking-wider">Thời gian hiện tại</div>
+                  <div class="text-[72px] font-black leading-none text-[#3F3D56] tracking-tight mt-1">
+                    <span data-bind="hh">22</span><span class="text-pink-400">:</span><span data-bind="mm">24</span>
+                  </div>
+                </div>
+                <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-[#FBCFE8] to-[#DDD6FE] flex flex-col items-center justify-center shadow-inner">
+                  <span class="text-[10px] font-bold text-purple-900/70">GIÂY</span>
+                  <span data-bind="ss" class="text-3xl font-black text-purple-950 font-mono">00</span>
+                </div>
+              </div>
+
+              <!-- Bottom Motivational Quote -->
+              <div class="bg-[#FEF3C7]/70 border border-amber-200/70 rounded-2xl px-4 py-2.5 flex items-center gap-3">
+                <span class="text-lg">☕</span>
+                <p class="text-xs font-medium text-amber-950 italic">
+                  "Làm từng việc nhỏ thật trọn vẹn — mỗi phút tập trung đều đáng giá."
+                </p>
+              </div>
+            </div>
+          `;
+
+                // #12: Split Binary & Digital
+                case 12:
+                    return `
+            <div class="w-[480px] h-[320px] bg-[#090D16] text-white p-4 grid grid-cols-12 gap-4 font-mono">
+              <!-- Left: 6-Column BCD Binary LED Matrix -->
+              <div class="col-span-7 bg-[#111827] rounded-2xl p-4 border border-slate-800 flex flex-col justify-between">
+                <div class="flex justify-between text-[10px] text-sky-400 font-bold">
+                  <span>BCD BINARY MATRIX</span>
+                  <span>8-4-2-1</span>
+                </div>
+
+                <div class="grid grid-cols-6 gap-2 my-auto pt-2">
+                  ${[0, 1, 2, 3, 4, 5].map(col => `
+                    <div class="flex flex-col items-center gap-2.5">
+                      ${[3, 2, 1, 0].map(bit => `
+                        <div data-bind="bcd-${col}-${bit}" class="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 transition-all duration-200"></div>
+                      `).join('')}
+                      <span class="text-[10px] text-slate-500 mt-1">${['H', 'H', 'M', 'M', 'S', 'S'][col]}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+
+              <!-- Right: Clean Decimal Readout -->
+              <div class="col-span-5 flex flex-col justify-between py-2">
+                <div class="bg-[#111827] rounded-2xl p-4 border border-slate-800">
+                  <div class="text-[10px] text-slate-400">THẬP PHÂN</div>
+                  <div class="text-5xl font-black text-white mt-1 leading-none">
+                    <div data-bind="hh">22</div>
+                    <div data-bind="mm" class="text-sky-400 mt-1">24</div>
+                  </div>
+                </div>
+
+                <div class="bg-[#111827] rounded-2xl p-3.5 border border-slate-800 flex items-center justify-between">
+                  <div>
+                    <div class="text-[10px] text-slate-400">GIÂY</div>
+                    <div data-bind="ss" class="text-2xl font-bold text-emerald-400">00</div>
+                  </div>
+                  <div class="text-right">
+                    <div class="text-[10px] text-slate-400">NGÀY</div>
+                    <div data-bind="vi-short-date" class="text-xs font-bold text-slate-200">28/11</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+
+                // #13: Aviation Cockpit / Altimeter
+                case 13:
+                    return `
+            <div class="w-[480px] h-[320px] bg-[#11161D] text-white p-4 grid grid-cols-12 gap-3.5 font-mono">
+              <!-- Left: Artificial Horizon Attitude Indicator -->
+              <div class="col-span-6 bg-slate-900 rounded-2xl border-2 border-slate-700 p-3 flex flex-col items-center justify-between relative overflow-hidden">
+                <div class="text-[10px] text-amber-400 font-bold tracking-widest z-10">ATTITUDE / PFD</div>
+                
+                <!-- Horizon Circle -->
+                <div class="w-[195px] h-[195px] rounded-full border-4 border-slate-600 overflow-hidden relative shadow-inner">
+                  <!-- Sky & Ground -->
+                  <div class="w-full h-1/2 bg-[#0284C7]"></div>
+                  <div class="w-full h-1/2 bg-[#92400E] border-t-2 border-white"></div>
+                  <!-- Pitch Ladder -->
+                  <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 pointer-events-none">
+                    <div class="w-12 h-0.5 bg-white/80"></div>
+                    <div class="w-20 h-0.5 bg-white/80"></div>
+                    <!-- Aircraft Wings Reference -->
+                    <div class="flex items-center gap-3">
+                      <div class="w-10 h-1 bg-amber-400"></div>
+                      <div class="w-2.5 h-2.5 rounded-full bg-amber-400"></div>
+                      <div class="w-10 h-1 bg-amber-400"></div>
+                    </div>
+                    <div class="w-20 h-0.5 bg-white/80"></div>
+                    <div class="w-12 h-0.5 bg-white/80"></div>
+                  </div>
+                </div>
+
+                <div class="text-[10px] text-slate-400">HDG 108° • ALT 320FT</div>
+              </div>
+
+              <!-- Right: Local & Zulu (UTC) Flight Clocks -->
+              <div class="col-span-6 flex flex-col justify-between">
+                <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3.5">
+                  <div class="flex justify-between text-[10px] text-sky-400 font-bold">
+                    <span>LOCAL TIME (ICT)</span>
+                    <span>UTC+7</span>
+                  </div>
+                  <div class="text-4xl font-black text-white mt-1">
+                    <span data-bind="hh">22</span>:<span data-bind="mm">24</span>:<span data-bind="ss" class="text-amber-400 text-2xl">00</span>
+                  </div>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3.5">
+                  <div class="flex justify-between text-[10px] text-emerald-400 font-bold">
+                    <span>ZULU / AVIATION</span>
+                    <span>UTC+0</span>
+                  </div>
+                  <div class="text-3xl font-bold text-emerald-300 mt-1">
+                    <span data-bind="utc-hh">15</span>:<span data-bind="mm">24</span>Z
+                  </div>
+                </div>
+
+                <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 flex justify-between items-center text-[11px]">
+                  <span class="text-amber-300 font-bold">VVTS • SGN</span>
+                  <span data-bind="vi-short-date" class="text-slate-300">28 NOV 26</span>
+                </div>
+              </div>
+            </div>
+          `;
+
+                // #14: Smart Home / IoT Dashboard
+                case 14:
+                    return `
+            <div class="w-[480px] h-[320px] bg-[#0B1120] text-white p-4 flex flex-col justify-between font-sans">
+              <!-- Top Mini Clock & Room Sensor Bar -->
+              <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-2xl px-4 py-2.5">
+                <div class="flex items-baseline gap-2">
+                  <span class="text-2xl font-black font-mono text-white">
+                    <span data-bind="hh">22</span>:<span data-bind="mm">24</span>
+                  </span>
+                  <span data-bind="ss" class="text-xs font-mono text-sky-400">00</span>
+                </div>
+                <div class="flex items-center gap-3 text-xs text-slate-300">
+                  <span>🌡️ 26.5°C</span>
+                  <span>💧 62%</span>
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">MQTT OK</span>
+                </div>
+              </div>
+
+              <!-- 2x2 Interactive Touch Tiles -->
+              <div data-bind="iot-grid" class="grid grid-cols-2 gap-3 flex-1 mt-3">
+                ${appState.iotDevices.map(dev => `
+                  <button onclick="toggleIoTDevice(event, ${dev.id})"
+                    class="rounded-2xl p-3.5 text-left flex flex-col justify-between border transition cursor-pointer ${dev.on
+                            ? 'bg-blue-600/90 border-blue-400/60 shadow-lg shadow-blue-600/20'
+                            : 'bg-slate-900 border-slate-800 hover:border-slate-700'
+                        }">
+                    <div class="flex items-center justify-between w-full">
+                      <span class="text-lg">${dev.id === 0 ? '💡' : dev.id === 1 ? '🌀' : dev.id === 2 ? '❄️' : '🔊'}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${dev.on ? 'bg-white text-blue-700' : 'bg-slate-800 text-slate-400'
+                        }">
+                        ${dev.on ? 'BẬT' : 'TẮT'}
+                      </span>
+                    </div>
+                    <div>
+                      <div class="font-bold text-sm text-white">${dev.name}</div>
+                      <div class="text-[11px] ${dev.on ? 'text-blue-100' : 'text-slate-500'}">${dev.sub}</div>
+                    </div>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          `;
+
+                // #15: Calendar & Schedule Split
+                case 15:
+                    return `
+            <div class="w-[480px] h-[320px] bg-[#12131A] text-white p-4 grid grid-cols-12 gap-3.5 font-sans">
+              <!-- Left: Time & Mini Month Calendar -->
+              <div class="col-span-5 bg-[#1C1E29] rounded-2xl p-3.5 border border-slate-800 flex flex-col justify-between">
+                <div>
+                  <div class="text-3xl font-black font-mono text-white">
+                    <span data-bind="hh">22</span>:<span data-bind="mm">24</span>
+                  </div>
+                  <div data-bind="vi-month-year" class="text-[11px] font-semibold text-indigo-400 mt-0.5">Tháng 11, 2026</div>
+                </div>
+
+                <!-- Mini Calendar Grid -->
+                <div data-bind="mini-calendar" class="grid grid-cols-7 gap-1 text-center text-[10px] mt-2">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+
+              <!-- Right: Upcoming Events / Tasks -->
+              <div class="col-span-7 flex flex-col justify-between">
+                <div class="flex items-center justify-between px-1">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Lịch trình hôm nay</span>
+                  <span class="text-[11px] font-mono text-indigo-400">3 sự kiện</span>
+                </div>
+
+                <div class="space-y-2.5 my-auto">
+                  <div class="bg-[#252836] border-l-4 border-indigo-500 rounded-r-xl p-3">
+                    <div class="text-[10px] font-mono text-indigo-300">09:00 - 10:00</div>
+                    <div class="text-xs font-bold text-white mt-0.5">Họp Sprint Review dự án IoT</div>
+                  </div>
+                  <div class="bg-[#252836] border-l-4 border-emerald-500 rounded-r-xl p-3">
+                    <div class="text-[10px] font-mono text-emerald-300">14:30 - 16:00</div>
+                    <div class="text-xs font-bold text-white mt-0.5">Nạp firmware LVGL lên ESP32 CYD</div>
+                  </div>
+                  <div class="bg-[#252836] border-l-4 border-amber-500 rounded-r-xl p-3">
+                    <div class="text-[10px] font-mono text-amber-300">20:00 - 21:00</div>
+                    <div class="text-xs font-bold text-white mt-0.5">Đọc sách & Tổng kết ngày</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+
+                // #16: Sun & Moon Day Progress
+                case 16:
+                    return `
+            <div class="w-[480px] h-[320px] bg-gradient-to-b from-[#090D1F] via-[#131C3A] to-[#1E293B] text-white p-5 flex flex-col justify-between relative overflow-hidden font-sans">
+              <!-- Top Day/Night Status -->
+              <div class="flex justify-between items-center z-10">
+                <span data-bind="sun-phase-badge" class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-semibold">
+                  ☀️ Quỹ đạo ban ngày
+                </span>
+                <span data-bind="vi-date" class="text-xs text-slate-300 font-medium">Thứ Bảy, 28/11</span>
+              </div>
+
+              <!-- Sun/Moon Orbital Arc SVG -->
+              <div class="relative w-full h-[185px] flex items-center justify-center">
+                <svg class="w-full h-full overflow-visible" viewBox="0 0 440 180">
+                  <!-- Horizon Line -->
+                  <line x1="20" y1="155" x2="420" y2="155" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 4" />
+                  <!-- Dashed Full Orbit Arc -->
+                  <path d="M 40 155 A 180 140 0 0 1 400 155" fill="none" stroke="#334155" stroke-width="3" stroke-dasharray="6 6" />
+                  <!-- Active Glow Arc -->
+                  <path d="M 40 155 A 180 140 0 0 1 400 155" fill="none" stroke="rgba(251, 191, 36, 0.35)" stroke-width="3" />
+                  
+                  <!-- Moving Sun/Moon Marker -->
+                  <g data-bind="orb-marker" transform="translate(220, 15)">
+                    <circle r="16" fill="rgba(251, 191, 36, 0.25)" />
+                    <circle r="9" fill="#FBBF24" stroke="#FEF3C7" stroke-width="2" />
+                  </g>
+
+                  <!-- Sunrise & Sunset Labels -->
+                  <text x="40" y="173" text-anchor="middle" font-size="10" fill="#94A3B8" font-family="monospace">06:00</text>
+                  <text x="220" y="173" text-anchor="middle" font-size="10" fill="#94A3B8" font-family="monospace">12:00</text>
+                  <text x="400" y="173" text-anchor="middle" font-size="10" fill="#94A3B8" font-family="monospace">18:00</text>
+                </svg>
+
+                <!-- Center Digital Clock nested under the Arc -->
+                <div class="absolute bottom-7 text-center">
+                  <div class="text-[64px] font-black leading-none tracking-tight text-white drop-shadow">
+                    <span data-bind="hh">22</span>:<span data-bind="mm">24</span>
+                  </div>
+                  <div class="text-xs font-mono text-amber-300 mt-1">
+                    <span data-bind="ss">00</span> GIÂY • TIẾN ĐỘ NGÀY <span data-bind="day-pct">68%</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Footer Solar Metrics -->
+              <div class="flex justify-between text-[11px] text-slate-400 border-t border-slate-700/60 pt-2">
+                <span>🌅 Bình minh: 05:52</span>
+                <span>🌇 Hoàng hôn: 17:34</span>
+              </div>
+            </div>
+          `;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * RENDER LƯỚI 16 THẺ MẪU & CẬP NHẬT THỜI GIAN THỰC
+         * ============================================================================
+         */
+        const VI_DAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+        function renderGrid() {
+            const grid = document.getElementById('faces-grid');
+            const filtered = appState.activeCategory === 'all'
+                ? WATCH_FACES
+                : WATCH_FACES.filter(f => f.category === appState.activeCategory);
+
+            grid.innerHTML = filtered.map(face => `
+        <article class="bg-slate-900/90 border border-slate-800 hover:border-slate-700 rounded-2xl overflow-hidden flex flex-col justify-between transition shadow-lg">
+          <!-- Hardware Mini Frame -->
+          <div class="p-3.5 bg-slate-950/60 border-b border-slate-800/80">
+            <div class="cyd-bezel p-2.5 rounded-xl border border-slate-800">
+              <div class="cyd-screen-wrapper rounded-md overflow-hidden" data-scale-wrapper>
+                <div class="cyd-logical-screen" data-watch-id="${face.id}">
+                  ${buildWatchFaceHTML(face.id)}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card Info & Actions -->
+          <div class="p-4 flex-1 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 font-mono text-xs font-bold border border-amber-500/30">
+                    ${face.code}
+                  </span>
+                  <h3 class="font-bold text-white text-base leading-snug">${face.name}</h3>
+                </div>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0">
+                  ${face.categoryLabel}
+                </span>
+              </div>
+              <div class="text-xs font-medium text-amber-400/90 mt-0.5">${face.viName}</div>
+              <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+                ${face.desc}
+              </p>
+            </div>
+
+            <div class="flex items-center justify-between pt-3 border-t border-slate-800/80 gap-2">
+              <!-- Mini Palette Dots -->
+              <div class="flex items-center -space-x-1">
+                ${face.palette.map(c => `
+                  <span class="w-4 h-4 rounded-full border border-slate-900" style="background:${c.hex}" title="${c.name}: ${c.hex}"></span>
+                `).join('')}
+              </div>
+
+              <button onclick="openDetailModal(${face.id})"
+                class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-amber-500 text-slate-200 hover:text-slate-950 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
+                Phóng to 1:1 (480×320)
+              </button>
+            </div>
+          </div>
+        </article>
+      `).join('');
+
+            rescaleAllGridScreens();
+            populateCalendarWidgets();
+            updateAllClocks();
+        }
+
+        /**
+         * Tự động tính tỷ lệ scale của màn hình 480x320 bên trong các thẻ lưới responsive
+         */
+        function rescaleAllGridScreens() {
+            document.querySelectorAll('[data-scale-wrapper]').forEach(wrapper => {
+                const width = wrapper.clientWidth;
+                if (width > 0) {
+                    const scale = width / 480;
+                    const logical = wrapper.querySelector('.cyd-logical-screen');
+                    if (logical) {
+                        logical.style.transform = `scale(${scale})`;
+                    }
+                }
+            });
+        }
+
+        window.addEventListener('resize', rescaleAllGridScreens);
+
+        /**
+         * Điền lịch tháng nhỏ cho mẫu #15
+         */
+        function populateCalendarWidgets() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.getMonth();
+            const today = now.getDate();
+
+            const firstDay = new Date(year, month, 1).getDay(); // 0 = Sun
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            const headers = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
+                .map(d => `<div class="text-slate-500 font-bold">${d}</div>`).join('');
+
+            let cells = '';
+            for (let i = 0; i < firstDay; i++) {
+                cells += `<div></div>`;
+            }
+            for (let d = 1; d <= daysInMonth; d++) {
+                const isToday = d === today;
+                cells += `<div class="py-0.5 rounded ${isToday ? 'bg-indigo-500 text-white font-bold' : 'text-slate-300'}">${d}</div>`;
+            }
+
+            document.querySelectorAll('[data-bind="mini-calendar"]').forEach(el => {
+                el.innerHTML = headers + cells;
+            });
+        }
+
+        /**
+         * ============================================================================
+         * CẬP NHẬT THỜI GIAN THỰC CHO TẤT CẢ CÁC MẪU ĐANG HIỂN THỊ
+         * ============================================================================
+         */
+        function updateAllClocks() {
+            const now = new Date();
+            const h24 = now.getHours();
+            const m = now.getMinutes();
+            const s = now.getSeconds();
+            const ms = now.getMilliseconds();
+
+            const hh = String(h24).padStart(2, '0');
+            const mm = String(m).padStart(2, '0');
+            const ss = String(s).padStart(2, '0');
+
+            const h12Num = h24 % 12 || 12;
+            const hh12 = String(h12Num).padStart(2, '0');
+            const ampm = h24 >= 12 ? 'PM' : 'AM';
+
+            const utcH = String(now.getUTCHours()).padStart(2, '0');
+
+            const dayName = VI_DAYS[now.getDay()];
+            const dayNum = String(now.getDate()).padStart(2, '0');
+            const monthNum = String(now.getMonth() + 1).padStart(2, '0');
+            const yearNum = now.getFullYear();
+
+            // Header live clock
+            const headerClock = document.getElementById('header-live-clock');
+            if (headerClock) headerClock.textContent = `${hh}:${mm}:${ss}`;
+
+            // Basic text bindings
+            document.querySelectorAll('[data-bind="hh"]').forEach(el => (el.textContent = hh));
+            document.querySelectorAll('[data-bind="hh12"]').forEach(el => (el.textContent = hh12));
+            document.querySelectorAll('[data-bind="ampm"]').forEach(el => (el.textContent = ampm));
+            document.querySelectorAll('[data-bind="mm"]').forEach(el => (el.textContent = mm));
+            document.querySelectorAll('[data-bind="ss"]').forEach(el => (el.textContent = ss));
+            document.querySelectorAll('[data-bind="utc-hh"]').forEach(el => (el.textContent = utcH));
+
+            document.querySelectorAll('[data-bind="vi-day"]').forEach(el => (el.textContent = dayName));
+            document.querySelectorAll('[data-bind="day-num"]').forEach(el => (el.textContent = dayNum));
+            document.querySelectorAll('[data-bind="vi-date"]').forEach(el => (el.textContent = `${dayName}, ${dayNum}/${monthNum}/${yearNum}`));
+            document.querySelectorAll('[data-bind="vi-short-date"]').forEach(el => (el.textContent = `${dayNum}/${monthNum}/${yearNum}`));
+            document.querySelectorAll('[data-bind="iso-date"]').forEach(el => (el.textContent = `${yearNum}-${monthNum}-${dayNum}`));
+            document.querySelectorAll('[data-bind="vi-month-year"]').forEach(el => (el.textContent = `Tháng ${monthNum}, ${yearNum}`));
+
+            // Seconds progress bar (#01, #03)
+            const secPct = ((s + ms / 1000) / 60) * 100;
+            document.querySelectorAll('[data-bind="sec-bar"]').forEach(el => (el.style.width = `${secPct.toFixed(1)}%`));
+
+            // Day progress HP (#10, #16)
+            const totalMinsToday = h24 * 60 + m;
+            const dayPct = Math.round((totalMinsToday / 1440) * 100);
+            document.querySelectorAll('[data-bind="day-hp-bar"]').forEach(el => (el.style.width = `${Math.max(5, 100 - dayPct)}%`));
+            document.querySelectorAll('[data-bind="day-pct"]').forEach(el => (el.textContent = `${dayPct}%`));
+
+            // Analog clock hands (#06, #09)
+            const secAngle = (s + ms / 1000) * 6;
+            const minAngle = m * 6 + s * 0.1;
+            const hourAngle = (h24 % 12) * 30 + m * 0.5;
+
+            document.querySelectorAll('[data-bind="analog-sec"]').forEach(el => el.setAttribute('transform', `rotate(${secAngle} 120 120)`));
+            document.querySelectorAll('[data-bind="analog-sec-group"]').forEach(el => el.setAttribute('transform', `rotate(${secAngle} 120 120)`));
+            document.querySelectorAll('[data-bind="analog-min"]').forEach(el => el.setAttribute('transform', `rotate(${minAngle} 120 120)`));
+            document.querySelectorAll('[data-bind="analog-hour"]').forEach(el => el.setAttribute('transform', `rotate(${hourAngle} 120 120)`));
+
+            // Nixie 6 digits (#07)
+            const digits = [hh[0], hh[1], mm[0], mm[1], ss[0], ss[1]];
+            const slots = ['h1', 'h2', 'm1', 'm2', 's1', 's2'];
+            slots.forEach((slot, idx) => {
+                document.querySelectorAll(`[data-bind="nixie-${slot}"]`).forEach(el => (el.textContent = digits[idx]));
+            });
+
+            // BCD Binary LED Matrix (#12)
+            digits.forEach((dChar, colIdx) => {
+                const val = parseInt(dChar, 10);
+                for (let bit = 0; bit < 4; bit++) {
+                    const isOn = ((val >> bit) & 1) === 1;
+                    document.querySelectorAll(`[data-bind="bcd-${colIdx}-${bit}"]`).forEach(el => {
+                        if (isOn) {
+                            el.className = 'w-7 h-7 rounded-full bg-sky-400 border border-sky-200 shadow-[0_0_12px_rgba(56,189,248,0.9)] transition-all duration-150';
+                        } else {
+                            el.className = 'w-7 h-7 rounded-full bg-slate-800/90 border border-slate-700/80 transition-all duration-150';
+                        }
+                    });
+                }
+            });
+
+            // Sun & Moon Arc (#16)
+            // 06:00 (360m) -> 18:00 (1080m)
+            let orbProgress = (totalMinsToday - 360) / 720;
+            const isDay = orbProgress >= 0 && orbProgress <= 1;
+            if (!isDay) {
+                // Night arc mapping
+                const nightMins = totalMinsToday > 1080 ? totalMinsToday - 1080 : totalMinsToday + 360;
+                orbProgress = Math.min(1, Math.max(0, nightMins / 720));
+            }
+            const theta = Math.PI * (1 - orbProgress); // PI (left) to 0 (right)
+            const orbX = 220 + Math.cos(theta) * 180;
+            const orbY = 155 - Math.sin(theta) * 140;
+
+            document.querySelectorAll('[data-bind="orb-marker"]').forEach(el => {
+                el.setAttribute('transform', `translate(${orbX.toFixed(1)}, ${orbY.toFixed(1)})`);
+                const circles = el.querySelectorAll('circle');
+                if (circles.length === 2) {
+                    circles[0].setAttribute('fill', isDay ? 'rgba(251, 191, 36, 0.25)' : 'rgba(129, 140, 248, 0.28)');
+                    circles[1].setAttribute('fill', isDay ? '#FBBF24' : '#A5B4FC');
+                }
+            });
+            document.querySelectorAll('[data-bind="sun-phase-badge"]').forEach(el => {
+                el.textContent = isDay ? '☀️ Quỹ đạo ban ngày' : '🌙 Quỹ đạo ban đêm';
+            });
+
+            // Update Pomodoro UI (#04)
+            syncPomodoroUI();
+        }
+
+        /**
+         * ============================================================================
+         * TƯƠNG TÁC POMODORO (#04) & SMART HOME IOT (#14)
+         * ============================================================================
+         */
+        function syncPomodoroUI() {
+            const p = appState.pomo;
+            const mins = String(Math.floor(p.remainingSeconds / 60)).padStart(2, '0');
+            const secs = String(p.remainingSeconds % 60).padStart(2, '0');
+            const circumference = 326.72;
+            const offset = circumference * (1 - p.remainingSeconds / p.totalSeconds);
+
+            document.querySelectorAll('[data-bind="pomo-time"]').forEach(el => (el.textContent = `${mins}:${secs}`));
+            document.querySelectorAll('[data-bind="pomo-ring"]').forEach(el => {
+                el.setAttribute('stroke-dashoffset', offset.toFixed(1));
+                el.setAttribute('stroke', p.mode === 'FOCUS' ? '#EF4444' : '#10B981');
+            });
+            document.querySelectorAll('[data-bind="pomo-btn-toggle"]').forEach(el => {
+                el.textContent = p.running ? '⏸ Tạm dừng' : '▶ Bắt đầu';
+            });
+            document.querySelectorAll('[data-bind="pomo-state-sub"]').forEach(el => {
+                el.textContent = p.running ? 'Đang chạy' : 'Sẵn sàng';
+            });
+            document.querySelectorAll('[data-bind="pomo-mode-label"]').forEach(el => {
+                el.textContent = p.mode === 'FOCUS' ? '● TẬP TRUNG (25P)' : '● NGHỈ NGƠI (5P)';
+                el.className = p.mode === 'FOCUS' ? 'text-xs font-bold text-red-400' : 'text-xs font-bold text-emerald-400';
+            });
+        }
+
+        function togglePomodoro(e) {
+            if (e) e.stopPropagation();
+            appState.pomo.running = !appState.pomo.running;
+            syncPomodoroUI();
+        }
+
+        function resetPomodoro(e) {
+            if (e) e.stopPropagation();
+            appState.pomo.running = false;
+            appState.pomo.remainingSeconds = appState.pomo.totalSeconds;
+            syncPomodoroUI();
+        }
+
+        function togglePomoMode(e) {
+            if (e) e.stopPropagation();
+            appState.pomo.running = false;
+            if (appState.pomo.mode === 'FOCUS') {
+                appState.pomo.mode = 'BREAK';
+                appState.pomo.totalSeconds = 5 * 60;
+            } else {
+                appState.pomo.mode = 'FOCUS';
+                appState.pomo.totalSeconds = 25 * 60;
+            }
+            appState.pomo.remainingSeconds = appState.pomo.totalSeconds;
+            syncPomodoroUI();
+        }
+
+        // Pomodoro 1-second tick
+        setInterval(() => {
+            if (appState.pomo.running && appState.pomo.remainingSeconds > 0) {
+                appState.pomo.remainingSeconds--;
+                if (appState.pomo.remainingSeconds === 0) {
+                    appState.pomo.running = false;
+                    showToast('Đã hoàn thành phiên Pomodoro!');
+                }
+                syncPomodoroUI();
+            }
+        }, 1000);
+
+        function toggleIoTDevice(e, deviceId) {
+            if (e) e.stopPropagation();
+            const dev = appState.iotDevices.find(d => d.id === deviceId);
+            if (dev) {
+                dev.on = !dev.on;
+                // Re-render all #14 instances cleanly
+                document.querySelectorAll('[data-watch-id="14"]').forEach(host => {
+                    host.innerHTML = buildWatchFaceHTML(14);
+                });
+                if (appState.activeModalId === 14) {
+                    document.getElementById('modal-screen-host').innerHTML = buildWatchFaceHTML(14);
+                }
+                if (appState.viewMode === 'single' && currentShowcaseId === 14) {
+                    document.getElementById('showcase-screen-host').innerHTML = buildWatchFaceHTML(14);
+                }
+                updateAllClocks();
+                showToast(`${dev.name}: ${dev.on ? 'Đã BẬT' : 'Đã TẮT'}`);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * BỘ LỌC DANH MỤC & CHUYỂN CHẾ ĐỘ XEM LƯỚI / 1:1 SHOWCASE
+         * ============================================================================
+         */
+        function filterCategory(cat) {
+            appState.activeCategory = cat;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.dataset.cat === cat) {
+                    btn.className = 'filter-btn active px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-950 transition whitespace-nowrap';
+                } else {
+                    btn.className = 'filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 transition whitespace-nowrap';
+                }
+            });
+            renderGrid();
+        }
+
+        function setViewMode(mode) {
+            appState.viewMode = mode;
+            const btnGrid = document.getElementById('btn-view-grid');
+            const btnSingle = document.getElementById('btn-view-single');
+            const secSingle = document.getElementById('single-showcase-section');
+            const secGrid = document.getElementById('grid-gallery-section');
+
+            if (mode === 'grid') {
+                btnGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-amber-500 text-slate-950 shadow';
+                btnSingle.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-300 hover:text-white';
+                secSingle.classList.add('hidden');
+                secGrid.classList.remove('hidden');
+                rescaleAllGridScreens();
+            } else {
+                btnSingle.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-amber-500 text-slate-950 shadow';
+                btnGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-300 hover:text-white';
+                secSingle.classList.remove('hidden');
+                secGrid.classList.add('hidden');
+                renderShowcase(currentShowcaseId);
+            }
+        }
+
+        function renderShowcase(id) {
+            currentShowcaseId = id;
+            const face = WATCH_FACES.find(f => f.id === id) || WATCH_FACES[0];
+            document.getElementById('showcase-title').textContent = `${face.code} — ${face.name} (${face.viName})`;
+            document.getElementById('showcase-desc').textContent = face.desc;
+            document.getElementById('showcase-counter').textContent = `${String(face.id).padStart(2, '0')} / 16`;
+            document.getElementById('showcase-screen-host').innerHTML = buildWatchFaceHTML(face.id);
+            populateCalendarWidgets();
+            updateAllClocks();
+        }
+
+        function navigateShowcase(delta) {
+            let nextId = currentShowcaseId + delta;
+            if (nextId < 1) nextId = 16;
+            if (nextId > 16) nextId = 1;
+            renderShowcase(nextId);
+        }
+
+        /**
+         * ============================================================================
+         * MODAL CHI TIẾT 1:1 (480x320) + BẢNG MÃ MÀU + GỢI Ý LVGL/TFT_eSPI
+         * ============================================================================
+         */
+        function openDetailModal(id) {
+            const face = WATCH_FACES.find(f => f.id === id);
+            if (!face) return;
+
+            appState.activeModalId = id;
+            document.getElementById('modal-badge').textContent = face.code;
+            document.getElementById('modal-title').textContent = `${face.name} — ${face.viName}`;
+            document.getElementById('modal-subtitle').textContent = `${face.categoryLabel} • Kích thước chuẩn 480 × 320 px (ESP32-035 CYD)`;
+
+            // Inject 1:1 screen
+            const host = document.getElementById('modal-screen-host');
+            host.innerHTML = buildWatchFaceHTML(face.id);
+
+            // Inject Palette Swatches
+            const paletteGrid = document.getElementById('modal-palette-grid');
+            paletteGrid.innerHTML = face.palette.map(c => {
+                const rgb565 = hexToRgb565(c.hex);
+                return `
+          <div onclick="copyTextFallback('${c.hex}')"
+            class="bg-slate-950 border border-slate-800 hover:border-amber-500/60 rounded-xl p-3 cursor-pointer transition group">
+            <div class="w-full h-10 rounded-lg border border-white/10 mb-2.5 shadow-inner" style="background:${c.hex}"></div>
+            <div class="text-xs font-semibold text-slate-200 group-hover:text-amber-400">${c.name}</div>
+            <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mt-1">
+              <span>${c.hex}</span>
+              <span class="text-amber-400/90">${rgb565}</span>
+            </div>
+          </div>
+        `;
+            }).join('');
+
+            // Inject LVGL / TFT_eSPI Snippet
+            document.getElementById('modal-code-block').textContent = face.lvglTip;
+
+            switchModalTab('palette');
+            const modal = document.getElementById('detail-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            populateCalendarWidgets();
+            updateAllClocks();
+        }
+
+        function closeDetailModal() {
+            appState.activeModalId = null;
+            const modal = document.getElementById('detail-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function switchModalTab(tab) {
+            const btnPal = document.getElementById('tab-btn-palette');
+            const btnCode = document.getElementById('tab-btn-code');
+            const panePal = document.getElementById('modal-tab-palette');
+            const paneCode = document.getElementById('modal-tab-code');
+
+            if (tab === 'palette') {
+                btnPal.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 transition';
+                btnCode.className = 'px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition';
+                panePal.classList.remove('hidden');
+                paneCode.classList.add('hidden');
+            } else {
+                btnCode.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 transition';
+                btnPal.className = 'px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition';
+                paneCode.classList.remove('hidden');
+                panePal.classList.add('hidden');
+            }
+        }
+
+        function copyCodeSnippet() {
+            const code = document.getElementById('modal-code-block').textContent;
+            copyTextFallback(code);
+        }
+
+        // Close modal on backdrop click or Escape key
+        document.getElementById('detail-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'detail-modal') closeDetailModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeDetailModal();
+        });
+
+        /**
+         * ============================================================================
+         * KHỞI TẠO ỨNG DỤNG
+         * ============================================================================
+         */
+        window.addEventListener('DOMContentLoaded', () => {
+            renderGrid();
+            // Smooth 100ms animation loop for sweeping hands and real-time seconds
+            setInterval(updateAllClocks, 100);
+        });
+    </script>
+</body>
+
+</html>
