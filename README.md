@@ -18,8 +18,6 @@ Dự án đồng hồ thông minh để bàn (Smart Desk Clock) sử dụng boar
   - Tích hợp Web Server trên ESP32 cho phép cấu hình WiFi, múi giờ, chọn giao diện qua trình duyệt.
 - **Hỗ trợ GIF & Đồ họa:**
   - Phát hoạt ảnh GIF mượt mà qua thư viện AnimatedGIF.
-- **Công cụ điều khiển trên PC (WinTool):**
-  - Ứng dụng Python GUI (`WinTool/macro_tool.py`) kết nối qua UART/BLE.
 
 ---
 
@@ -75,7 +73,6 @@ ESP32-035_ClockDisplay/
 ├── lib/                   # Thư viện phụ thuộc cho ESP32
 ├── src/                   # Mã nguồn chính (main, clock_ui, clock_net, themes, web_portal)
 ├── Template_display_clock/# Tài liệu thiết kế mockup giao diện (PDF, PNG, HTML)
-├── WinTool/               # Phần mềm quản trị trên máy tính (Python + GUI)
 ├── partitions.csv         # Phân vùng bộ nhớ Flash ESP32
 ├── platformio.ini         # Cấu hình dự án PlatformIO
 └── README.md
