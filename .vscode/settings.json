@@ -10,5 +10,6 @@
         "string_view": "cpp",
         "initializer_list": "cpp",
         "regex": "cpp"
-    }
+    },
+    "cmake.sourceDirectory": "F:/PlatformIO/ESP32_PlatformIO/ESP32_PROJECT/33_ESP32_TFT/ESP32-035_ClockDisplay/lib/ArduinoJson"
 }
