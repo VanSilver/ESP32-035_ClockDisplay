@@ -204,6 +204,8 @@ ClockNet::ClockNet()
     , ntpSynchronized(false)
     , initialGeoFetched(false)
     , weatherTaskRunning(false)
+    , mdnsStarted(false)
+    , dnsServerStarted(false)
 {
     if (!s_weatherMutex) {
         s_weatherMutex = xSemaphoreCreateMutex();
@@ -212,6 +214,7 @@ ClockNet::ClockNet()
     memset(&config, 0, sizeof(config));
     strlcpy(config.apSSID, "ESP32-Clock-AP", sizeof(config.apSSID));
     config.apPassword[0] = '\0'; // Open by default or protected if configured
+    strlcpy(config.hostname, "display-clock", sizeof(config.hostname));
     strlcpy(config.ntpServer1, "pool.ntp.org", sizeof(config.ntpServer1));
     strlcpy(config.ntpServer2, "time.google.com", sizeof(config.ntpServer2));
     config.gmtOffsetSeconds = 7 * 3600; // GMT+7 = 25200s
@@ -250,6 +253,12 @@ void ClockNet::begin(const ClockNetConfig* userConfig) {
     if (userConfig != nullptr) {
         config = *userConfig;
     }
+    if (config.hostname[0] == '\0') {
+        strlcpy(config.hostname, "display-clock", sizeof(config.hostname));
+    }
+    if (config.apSSID[0] == '\0') {
+        strlcpy(config.apSSID, "ESP32-Clock-AP", sizeof(config.apSSID));
+    }
 
     Serial.println("[ClockNet] Initializing Network & Time Subsystem...");
 
@@ -267,6 +276,11 @@ void ClockNet::begin(const ClockNetConfig* userConfig) {
 }
 
 void ClockNet::loop() {
+    // 0. Process Captive Portal DNS requests when SoftAP DNS is active
+    if (dnsServerStarted) {
+        dnsServer.processNextRequest();
+    }
+
     // 1. Wi-Fi Reconnection & AP fallback management
     handleWifiReconnect();
 
@@ -316,6 +330,8 @@ void ClockNet::handleWifiReconnect() {
             wifiRetryCount = 0;
             Serial.printf("[ClockNet] Wi-Fi Connected! IP: %s, RSSI: %d dBm\n", 
                           WiFi.localIP().toString().c_str(), WiFi.RSSI());
+            stopCaptiveDNS();
+            startMDNS();
             applyTimeConfig();
             syncNTP(3000);
             lastNtpSyncCheck = millis();
@@ -339,6 +355,7 @@ void ClockNet::handleWifiReconnect() {
     if (wifiState == WIFI_STATE_CONNECTED) {
         if (WiFi.status() != WL_CONNECTED) {
             Serial.println("[ClockNet] Wi-Fi connection lost! Will attempt reconnect.");
+            stopMDNS();
             wifiState = WIFI_STATE_DISCONNECTED;
             lastWifiAttempt = millis();
         }
@@ -353,6 +370,7 @@ void ClockNet::handleWifiReconnect() {
             lastWifiAttempt = now;
             WiFi.disconnect();
             WiFi.mode(WIFI_STA);
+            WiFi.setHostname(config.hostname);
             WiFi.begin(config.wifiSSID, config.wifiPassword);
             wifiState = WIFI_STATE_CONNECTING;
         }
@@ -374,6 +392,7 @@ bool ClockNet::connectWiFi(const char* ssid, const char* password, uint32_t time
     Serial.printf("[ClockNet] Connecting to Wi-Fi SSID '%s'...\n", config.wifiSSID);
     WiFi.disconnect();
     WiFi.mode(WIFI_STA);
+    WiFi.setHostname(config.hostname);
     WiFi.begin(config.wifiSSID, config.wifiPassword);
     wifiState = WIFI_STATE_CONNECTING;
     lastWifiAttempt = millis();
@@ -389,6 +408,8 @@ bool ClockNet::connectWiFi(const char* ssid, const char* password, uint32_t time
             wifiState = WIFI_STATE_CONNECTED;
             wifiRetryCount = 0;
             Serial.printf("[ClockNet] Wi-Fi connected! IP: %s\n", WiFi.localIP().toString().c_str());
+            stopCaptiveDNS();
+            startMDNS();
             applyTimeConfig();
             syncNTP(3000);
             lastNtpSyncCheck = millis();
@@ -407,6 +428,8 @@ bool ClockNet::connectWiFi(const char* ssid, const char* password, uint32_t time
 }
 
 void ClockNet::disconnectWiFi() {
+    stopMDNS();
+    stopCaptiveDNS();
     WiFi.disconnect();
     wifiState = WIFI_STATE_DISCONNECTED;
 }
@@ -432,6 +455,10 @@ void ClockNet::startAPMode(const char* apSSID, const char* apPassword) {
         // If the station is already online keep that state (AP runs alongside, NTP/weather keep working)
         wifiState = (WiFi.status() == WL_CONNECTED) ? WIFI_STATE_CONNECTED : WIFI_STATE_AP_MODE;
         Serial.printf("[ClockNet] AP active. Gateway IP: %s\n", WiFi.softAPIP().toString().c_str());
+        if (wifiState == WIFI_STATE_AP_MODE) {
+            startCaptiveDNS();
+        }
+        startMDNS();
     } else {
         Serial.println("[ClockNet] Failed to start SoftAP!");
     }
@@ -468,6 +495,63 @@ int8_t ClockNet::getRSSI() const {
         return WiFi.RSSI();
     }
     return -100;
+}
+
+void ClockNet::setHostname(const char* hostname) {
+    if (!hostname || hostname[0] == '\0') {
+        return;
+    }
+    strlcpy(config.hostname, hostname, sizeof(config.hostname));
+    WiFi.setHostname(config.hostname);
+    if (isConnected() || wifiState == WIFI_STATE_AP_MODE) {
+        startMDNS();
+    }
+}
+
+const char* ClockNet::getHostname() const {
+    return config.hostname;
+}
+
+void ClockNet::startMDNS() {
+    if (config.hostname[0] == '\0') {
+        return;
+    }
+    if (mdnsStarted) {
+        MDNS.end();
+        mdnsStarted = false;
+    }
+    if (MDNS.begin(config.hostname)) {
+        MDNS.addService("http", "tcp", 80);
+        mdnsStarted = true;
+        Serial.printf("[ClockNet] mDNS started: http://%s.local\n", config.hostname);
+    } else {
+        Serial.printf("[ClockNet] Failed to start mDNS for '%s.local'\n", config.hostname);
+    }
+}
+
+void ClockNet::stopMDNS() {
+    if (mdnsStarted) {
+        MDNS.end();
+        mdnsStarted = false;
+    }
+}
+
+void ClockNet::startCaptiveDNS() {
+    if (dnsServerStarted) {
+        dnsServer.stop();
+        dnsServerStarted = false;
+    }
+    if (dnsServer.start(53, "*", WiFi.softAPIP())) {
+        dnsServerStarted = true;
+        Serial.printf("[ClockNet] Captive DNS started on AP IP %s\n", WiFi.softAPIP().toString().c_str());
+    }
+}
+
+void ClockNet::stopCaptiveDNS() {
+    if (dnsServerStarted) {
+        dnsServer.stop();
+        dnsServerStarted = false;
+    }
 }
 
 // ----------------- NTP & Time Services -----------------

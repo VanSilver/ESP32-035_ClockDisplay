@@ -1,0 +1,10 @@
+
+
+>>Build:
+& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" -m platformio run
+
+>>Build & Upload:
+& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" -m platformio run -t upload
+
+>>Mở Serial Monitor:
+& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" -m platformio device monitor

@@ -6,6 +6,8 @@
 #include <time.h>
 #include <esp_sntp.h>
 #include <ArduinoJson.h>
+#include <ESPmDNS.h>
+#include <DNSServer.h>
 
 // Wi-Fi operational states
 enum WifiState {
@@ -62,6 +64,7 @@ struct ClockNetConfig {
     char wifiPassword[64];
     char apSSID[32];             // Default "ESP32-Clock-AP"
     char apPassword[32];         // Default "" (open) or "12345678"
+    char hostname[32];           // Default "display-clock" (mDNS: display-clock.local)
     char ntpServer1[64];         // Default "pool.ntp.org"
     char ntpServer2[64];         // Default "time.google.com"
     int gmtOffsetSeconds;        // Default 25200 (GMT+7)
@@ -93,6 +96,8 @@ public:
     String getIPAddress() const;
     String getSSID() const;
     int8_t getRSSI() const;
+    void setHostname(const char* hostname);
+    const char* getHostname() const;
 
     // Time & NTP Services
     bool syncNTP(uint32_t timeoutMs = 5000);
@@ -139,8 +144,15 @@ private:
     bool ntpSynchronized;
     bool initialGeoFetched;
     volatile bool weatherTaskRunning;
+    bool mdnsStarted;
+    bool dnsServerStarted;
+    DNSServer dnsServer;
 
     void handleWifiReconnect();
+    void startMDNS();
+    void stopMDNS();
+    void startCaptiveDNS();
+    void stopCaptiveDNS();
     void applyTimeConfig();
     bool fetchIpApiGeo();
     bool fetchOpenMeteoWeather(float lat, float lon);
